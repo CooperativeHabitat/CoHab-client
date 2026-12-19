@@ -38,7 +38,7 @@ export default {
     }
 
     onMounted(async () => {
-      const googleClientId = await configuredGoogleClientId()
+      const googleClientId = configuredGoogleClientId()
       if (!googleClientId) {
         googleUnavailable.value = true
         return

@@ -41,20 +41,13 @@ function loadGoogleIdentity(): Promise<GoogleIdentity> {
   return loading
 }
 
-export async function configuredGoogleClientId(): Promise<string> {
-  const builtInId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || ''
-  if (import.meta.env.DEV) return builtInId
+function googleClientId(value: unknown): string {
+  const id = typeof value === 'string' ? value.trim() : ''
+  return /^[A-Za-z0-9._-]+$/.test(id) ? id : ''
+}
 
-  try {
-    const response = await fetch('/google-config.json')
-    if (response.ok && response.headers.get('Content-Type')?.includes('application/json')) {
-      const { clientId } = await response.json()
-      if (typeof clientId === 'string' && clientId.trim()) return clientId.trim()
-    }
-  } catch {
-    // Builds served outside the Docker image can use their bundled client ID.
-  }
-  return builtInId
+export function configuredGoogleClientId(): string {
+  return googleClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID)
 }
 
 export async function prepareGooglePopup(
