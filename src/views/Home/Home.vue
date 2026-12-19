@@ -164,7 +164,7 @@
 
                       <div class="flex-grow-1 overflow-hidden">
                         <div v-show="sideTab === 'chat'" class="h-100">
-                          <ChatComponent />
+                          <ChatComponent v-if="familyStore.familyAccesses[activeFamilyTab] && allows('SHOW_CHAT')" />
                         </div>
 
                         <div v-show="sideTab === 'members'" class="h-100">
@@ -229,7 +229,7 @@
                 </div>
 
                 <div v-show="mobileTab === 'chat'" class="h-100">
-                  <ChatComponent />
+                  <ChatComponent v-if="familyStore.familyAccesses[activeFamilyTab] && allows('SHOW_CHAT')" />
                 </div>
 
                 <div v-show="mobileTab === 'members'" class="h-100">
