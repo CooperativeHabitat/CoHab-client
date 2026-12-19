@@ -1,58 +1,79 @@
-import {computed, ref} from 'vue';
-import {useRouter} from 'vue-router';
-import {apiService} from '@/services/api';
-import ValidationErrorComponent from "@/error/templates/ValidationErrorComponent.vue";
-import {ProblemDetail, ValidationError} from "@/error/types/serverErrorResponses";
-import Header from "@/views/header/Header.vue";
-import AuthErrorComponent from "@/error/templates/AuthErrorComponent.vue";
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ProblemDetail, ValidationError } from '@/error/types/serverErrorResponses'
+import ValidationErrorComponent from '@/error/templates/ValidationErrorComponent.vue'
+import { authService } from '@/services/authService'
+import { prepareGooglePopup } from '@/services/googlePopup'
 
 export default {
   name: 'LoginView',
-  components: {AuthErrorComponent, Header, ValidationErrorComponent, ValidationError: ValidationErrorComponent},
+  components: { ValidationErrorComponent },
   setup() {
-    const router = useRouter();
-    const username = ref<string>('');
-    const password = ref<string>('');
-    const loading = ref<boolean>(false);
-    const errorState= ref<{ validationError?: ValidationError | null, authError?: ProblemDetail | null }> ({
-      validationError: null,
-      authError: null
-    });
+    const router = useRouter()
+    const username = ref('')
+    const password = ref('')
+    const loading = ref(false)
+    const error = ref('')
+    const validationError = ref<ValidationError | null>(null)
+    const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+    const googleReady = ref(false)
+    let googlePopup: Awaited<ReturnType<typeof prepareGooglePopup>> | undefined
 
-    const hasErrors = computed(() => {
-      let value = errorState.value;
-      return value.validationError !== null || value.authError !== null;
-    })
-    const handleLogin = async (): Promise<void> => {
-      loading.value = true;
+    const completeLogin = async (signIn: () => Promise<void>) => {
+      loading.value = true
+      error.value = ''
+      validationError.value = null
       try {
-        const data = await apiService.post('auth/login', {
-          username: username.value,
-          password: password.value,
-        });
-        localStorage.setItem('token', data.body.token);
-        localStorage.setItem('tokenExpiresAt', data.body.expiresAt);
-        await router.push('/');
-
-      } catch (err: unknown) {
-        if(err instanceof ProblemDetail) {
-          if(err.title == 'BadCredentialsException')
-            errorState.value.authError = err;
-          else if(err.title == 'BindException')
-            errorState.value.validationError = new ValidationError(err)
+        await signIn()
+        await router.replace({ name: 'Home' })
+      } catch (failure) {
+        if (failure instanceof ProblemDetail && failure.fieldErrors.length) {
+          validationError.value = new ValidationError(failure)
+        } else {
+          error.value = failure instanceof Error ? failure.message : 'Не удалось войти'
         }
       } finally {
-        loading.value = false;
+        loading.value = false
       }
-    };
+    }
 
-    return {
-      username,
-      password,
-      errorState,
-      loading,
-      hasErrors,
-      handleLogin,
-    };
+    onMounted(async () => {
+      if (!googleClientId) return
+      try {
+        googlePopup = await prepareGooglePopup(
+          googleClientId,
+          (code) => void completeLogin(() => authService.google(code)),
+          (message) => {
+            error.value = message ?? ''
+            loading.value = false
+          },
+        )
+        googleReady.value = true
+      } catch (failure) {
+        error.value = failure instanceof Error ? failure.message : 'Вход через Google недоступен'
+      }
+    })
+
+    const handleGoogleLogin = () => {
+      if (!googlePopup || loading.value) return
+      loading.value = true
+      error.value = ''
+      validationError.value = null
+      try {
+        googlePopup.requestCode()
+      } catch {
+        error.value = 'Не удалось открыть окно входа через Google'
+        loading.value = false
+      }
+    }
+
+    const handleLogin = () => {
+      if (!loading.value) return completeLogin(() => authService.login({
+        username: username.value,
+        password: password.value,
+      }))
+    }
+
+    return { username, password, loading, error, validationError, googleClientId, googleReady, handleLogin, handleGoogleLogin }
   },
-};
+}

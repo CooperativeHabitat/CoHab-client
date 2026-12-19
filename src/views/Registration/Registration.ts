@@ -1,6 +1,6 @@
 import {computed, ref} from 'vue';
 import {useRouter} from 'vue-router';
-import {apiService} from '@/services/api';
+import {authService} from '@/services/authService';
 import {ProblemDetail, ValidationError} from "@/error/types/serverErrorResponses";
 import ValidationErrorComponent from "@/error/templates/ValidationErrorComponent.vue";
 import Header from "@/views/header/Header.vue";
@@ -27,19 +27,19 @@ export default {
         })
 
         const handleRegistration = async (): Promise<void> => {
+            if (loading.value) return;
             loading.value = true;
+            errorState.value.validationError = null;
 
             try {
-                const data = await apiService.post('auth/registration', {
+                await authService.register({
                     username: username.value,
                     password: password.value,
                     firstname: firstname.value,
                     lastname: lastname.value,
                     birthDate: birthDate.value
                 });
-                localStorage.setItem('token', data.body.token);
-                localStorage.setItem('tokenExpiresAt', data.body.expiresAt);
-                await router.push('/');
+                await router.replace({ name: 'Home' });
 
             } catch (err: unknown) {
                 if (err instanceof ProblemDetail) {

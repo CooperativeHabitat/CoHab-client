@@ -3,6 +3,10 @@
     <CreateInvitationComponent v-if="showCreateInvitationComponent" @close-invitation="handleCloseInvitationForm" />
     
     <main class="flex-grow-1 d-flex flex-column p-2 p-md-4 overflow-hidden">
+      <div v-if="pageError" class="alert alert-danger alert-dismissible py-2" role="alert">
+        {{ pageError }}
+        <button type="button" class="btn-close" aria-label="Закрыть" @click="pageError = ''"></button>
+      </div>
       <div v-if="homeLoading" class="d-flex justify-content-center align-items-center flex-grow-1">
         <div class="spinner-border text-primary" role="status">
           <span class="visually-hidden">Загрузка...</span>
@@ -167,6 +171,8 @@
                           <MembersPanel :members="familyMembers"
                                         :members-loading="familyMembersLoading"
                                         :available-roles="familyStore.roles[activeFamilyTab] || []"
+                                        :can-invite="allows('GENERATE_INVITE_LINK')"
+                                        :can-manage-roles="allows('MANAGE_MEMBER_ROLES')"
                                         @settings="navigateToFamilySettings"
                                         @invite="handleOpenInvitationForm"
                                         @assign-role="handleAssignRole"
@@ -180,14 +186,20 @@
                     <div class="h-100 position-relative">
                       <TaskManager :tasks="currentTasks"
                                    :tasks-loading="tasksLoading"
+                                   v-if="allows('SHOW_TASKS')"
                                    :current-user-id="familyStore.profiles[activeFamilyTab]?.id"
+                                   :can-create="allows('CREATE_TASK')"
+                                   :can-update="allows('UPDATE_TASK')"
+                                   :can-delete="allows('DELETE_TASK')"
+                                   :show-checked="showChecked"
+                                   @change-view="changeTaskView"
                                    @mark-task="handleMarkTask"
                                    @check-task="handleCheckTask"
                                    @edit-task="handleEditTaskPress"
                                    @delete-task="handleDeleteTask"
-                                   @refresh="loadTasks(activeFamilyTab, true)"
+                                   @refresh="reloadActiveTasks"
                                    @add-task="showAddTaskForm" />
-                      <EditTaskComponent v-if="showEditTaskComponent" @close="handleCloseTaskForm" />
+                      <EditTaskComponent v-if="showEditTaskComponent" @close="handleCloseTaskForm" @saved="reloadActiveTasks" />
                     </div>
                   </Pane>
                 </Splitpanes>
@@ -199,15 +211,21 @@
                   <TaskManager
                     :tasks="currentTasks"
                     :tasks-loading="tasksLoading"
-                    :current-user-id="familyStore.profiles[activeFamilyTab]?.id"
+                    v-if="allows('SHOW_TASKS')"
+                                   :current-user-id="familyStore.profiles[activeFamilyTab]?.id"
+                                   :can-create="allows('CREATE_TASK')"
+                                   :can-update="allows('UPDATE_TASK')"
+                                   :can-delete="allows('DELETE_TASK')"
+                                   :show-checked="showChecked"
+                                   @change-view="changeTaskView"
                     @mark-task="handleMarkTask"
                     @check-task="handleCheckTask"
                     @edit-task="handleEditTaskPress"
                     @delete-task="handleDeleteTask"
-                    @refresh="loadTasks(activeFamilyTab, true)"
+                    @refresh="reloadActiveTasks"
                     @add-task="showAddTaskForm"
                   />
-                  <EditTaskComponent v-if="showEditTaskComponent" @close="handleCloseTaskForm" />
+                  <EditTaskComponent v-if="showEditTaskComponent" @close="handleCloseTaskForm" @saved="reloadActiveTasks" />
                 </div>
 
                 <div v-show="mobileTab === 'chat'" class="h-100">
@@ -219,6 +237,8 @@
                     :members="familyMembers"
                     :members-loading="familyMembersLoading"
                     :available-roles="familyStore.roles[activeFamilyTab] || []"
+                                        :can-invite="allows('GENERATE_INVITE_LINK')"
+                                        :can-manage-roles="allows('MANAGE_MEMBER_ROLES')"
                     @settings="navigateToFamilySettings"
                     @invite="handleOpenInvitationForm"
                     @assign-role="handleAssignRole"

@@ -1,13 +1,17 @@
-import type {Member} from "@/types/family.ts";
+import type { Member } from './family'
 
-export interface Task{
-    id : string,
-    taskName: string,
-    description: string,
-    createdBy: Member,
-    issuedTo: Member,
-    createdDate: Date,
-    dueDate: Date,
-    isMarked: boolean,
-    isChecked: boolean
+export interface TaskParticipant extends Member {
+  addedAt: string
+}
+
+export interface Task {
+  id: string
+  taskName: string
+  description: string | null
+  createdBy: TaskParticipant
+  issuedTo: TaskParticipant
+  createdDate: string
+  dueDate: string
+  isMarked: boolean | null
+  isChecked: boolean | null
 }

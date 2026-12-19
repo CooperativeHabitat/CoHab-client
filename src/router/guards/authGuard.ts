@@ -1,29 +1,11 @@
-import {authService} from '@/services/authService';
-import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router';
+import { authService } from '@/services/authService'
+import type { RouteLocationNormalized } from 'vue-router'
 
-export const authGuard = async (
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized,
-  next: NavigationGuardNext
-) => {
-  const token = localStorage.getItem('token');
-  const tokenExpiresAt = localStorage.getItem('tokenExpiresAt');
-
-  const checkAuth = async(): Promise<boolean> => {
-    const response = await authService.isAuthenticated();
-    return !!response;
+export const authGuard = async (to: RouteLocationNormalized) => {
+  const authPage = to.name === 'Login' || to.name === 'Registration'
+  if (to.meta.requiresAuth || authPage) {
+    const authenticated = await authService.isAuthenticated()
+    if (to.meta.requiresAuth && !authenticated) return { name: 'Login' }
+    if (authPage && authenticated) return { name: 'Home' }
   }
-
-if (to.meta.requiresAuth) {
-    if (!token || !(await checkAuth())) {
-    localStorage.removeItem('token');
-    next('/login');
-    return;
-    }
-    next();
-} else if ((to.path === '/login' || to.path === '/registration') && token && (await checkAuth())) {
-    next('/');
-} else{
-    next();
 }
-};

@@ -18,7 +18,7 @@
       </div>
     </div>
     
-    <div class="dropdown">
+    <div v-if="availableRoles.length" class="dropdown">
       <button class="btn btn-link text-secondary p-1 text-decoration-none"
               type="button"
               data-bs-toggle="dropdown"

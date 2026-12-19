@@ -19,16 +19,16 @@ export interface Access{
 }
 
 export interface PersonalInfo{
-    id: string,
-    firstname: string,
-    lastname: string,
-    birthDate: string,
+    firstname: string | null,
+    lastname: string | null,
+    birthDate: string | null,
+    email: string | null,
 }
 
 export interface Member{
     id: string,
     username: string,
-    personalInfo: PersonalInfo
+    personalInfo: PersonalInfo | null
 }
 
 export interface FamilyMember{
@@ -36,7 +36,7 @@ export interface FamilyMember{
     member: Member,
     family: Family,
     roles: Role[],
-    addedAt: Date
+    addedAt: string
 }
 
 export interface CreateInvitation{
