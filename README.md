@@ -54,4 +54,6 @@ npm run build
 
 `GOOGLE_REDIRECT_URI` должен совпадать с origin страницы, которая открывает popup. Если локальный Vite работает на другом порту, обновите и origin в Google Cloud Console, и переменную бэкенда. Переменные `VITE_*` встраиваются в сборку. Для Docker используйте `--build-arg VITE_GOOGLE_CLIENT_ID=<id>`.
 
+При сборке через Docker Compose основного CoHab укажите `GOOGLE_CLIENT_ID` в его файле `.env`. Compose передаст тот же ID в сборку фронтенда как `VITE_GOOGLE_CLIENT_ID`. После изменения ID пересоберите сервис `cohab-front`.
+
 Проверка обновления сессии и обмена Google-кода выполняется командой `npm test`.

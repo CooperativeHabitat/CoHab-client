@@ -17,7 +17,7 @@ async function handleApiError(response: Response): Promise<never> {
 
 async function send(url: string, options: RequestInit, token?: string) {
   const headers = new Headers(options.headers)
-  if (options.body) headers.set('Content-Type', 'application/json')
+  if (options.body && !(options.body instanceof URLSearchParams)) headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
   else headers.delete('Authorization')
   return fetch(apiBaseUrl + url, { ...options, headers })
