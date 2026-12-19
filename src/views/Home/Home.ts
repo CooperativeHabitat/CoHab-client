@@ -278,6 +278,37 @@ export default {
       }
     }
 
+    const removingMembership = ref(false)
+
+    const canRemoveMembers = computed(() => {
+      const familyId = activeFamilyTab.value
+      const profile = familyId ? familyStore.profiles[familyId] : undefined
+      return !!profile && profile.member.id === profile.family.createdBy
+    })
+
+    const handleRemoveMember = async (membership: FamilyMember) => {
+      const { family, member, id } = membership
+      if (removingMembership.value || !canRemoveMembers.value || family.id !== activeFamilyTab.value
+        || member.id === family.createdBy) return
+      if (!window.confirm(`Исключить «${member.username}» из семьи «${family.familyName}»? Связанные с участником задачи будут удалены.`)) return
+
+      removingMembership.value = true
+      pageError.value = ''
+      try {
+        await apiService.delete(`family/${family.id}/members/${id}`)
+        const remainingMembers = (familyStore.members[family.id] ?? [])
+          .filter(entry => entry.value.id !== id).map(entry => entry.value)
+        familyStore.loadMembers(remainingMembers)
+        const currentFamily = familyStore.families[family.id]
+        if (currentFamily) currentFamily.memberCount = remainingMembers.length
+        await Promise.all([loadMembers(family.id, true), loadRoles(family.id, true), loadTasks(family.id)])
+      } catch (error) {
+        showError(error instanceof Error ? error.message : 'Не удалось исключить участника')
+      } finally {
+        removingMembership.value = false
+      }
+    }
+
     const handleDetachRole = async (data: { familyId: string; familyMemberId: string; roleName: string }): Promise<void> => {
       try {
         const updatedMember: FamilyMember = (await apiService.post('role/detach', {
@@ -390,6 +421,9 @@ export default {
       handleOpenInvitationForm,
       handleAssignRole,
       handleDetachRole,
+      canRemoveMembers,
+      removingMembership,
+      handleRemoveMember,
       navigateToFamilySettings,
       onFamilySelect,
       checkMobileView

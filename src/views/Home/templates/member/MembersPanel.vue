@@ -24,12 +24,21 @@
           <p class="mb-0">Нет участников</p>
         </div>
         <div v-else class="d-flex flex-column gap-2">
-          <div v-for="member in members" :key="member.value?.id || member.id">
+          <div v-for="member in members" :key="member.value.id" class="d-flex align-items-center gap-2">
             <FamilyMemberCard 
               :member="member"
               :available-roles="canManageRoles ? availableRoles : []"
               @assign-role="$emit('assign-role', $event)"
               @detach-role="$emit('detach-role', $event)" />
+            <button
+              v-if="canRemoveMembers && member.value.member.id !== member.value.family.createdBy"
+              type="button"
+              class="btn btn-sm btn-outline-danger flex-shrink-0"
+              :disabled="removingMembership"
+              @click="$emit('remove-member', member.value)"
+            >
+              Исключить
+            </button>
           </div>
         </div>
       </div>
@@ -39,20 +48,23 @@
 
 <script setup lang="ts">
 import type { Ref } from 'vue'
-import type { Role } from '@/types/family.ts';
+import type { FamilyMember, Role } from '@/types/family.ts';
 import FamilyMemberCard from './FamilyMemberCard.vue'
 
 defineProps<{
-  members: any[]
+  members: Ref<FamilyMember>[]
   membersLoading: boolean
   availableRoles: Ref<Role>[]
   canInvite: boolean
   canManageRoles: boolean
+  canRemoveMembers: boolean
+  removingMembership: boolean
 }>()
 
 defineEmits<{
   settings: []
   invite: []
+  'remove-member': [member: FamilyMember]
   'assign-role': [data: { familyId: string; familyMemberId: string; roleName: string }]
   'detach-role': [data: { familyId: string; familyMemberId: string; roleName: string }]
 }>()

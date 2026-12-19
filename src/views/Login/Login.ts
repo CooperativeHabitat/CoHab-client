@@ -3,7 +3,7 @@ import { useRouter } from 'vue-router'
 import { ProblemDetail, ValidationError } from '@/error/types/serverErrorResponses'
 import ValidationErrorComponent from '@/error/templates/ValidationErrorComponent.vue'
 import { authService } from '@/services/authService'
-import { prepareGooglePopup } from '@/services/googlePopup'
+import { configuredGoogleClientId, prepareGooglePopup } from '@/services/googlePopup'
 
 export default {
   name: 'LoginView',
@@ -15,7 +15,7 @@ export default {
     const loading = ref(false)
     const error = ref('')
     const validationError = ref<ValidationError | null>(null)
-    const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+    const googleUnavailable = ref(false)
     const googleReady = ref(false)
     let googlePopup: Awaited<ReturnType<typeof prepareGooglePopup>> | undefined
 
@@ -38,7 +38,11 @@ export default {
     }
 
     onMounted(async () => {
-      if (!googleClientId) return
+      const googleClientId = await configuredGoogleClientId()
+      if (!googleClientId) {
+        googleUnavailable.value = true
+        return
+      }
       try {
         googlePopup = await prepareGooglePopup(
           googleClientId,
@@ -74,6 +78,6 @@ export default {
       }))
     }
 
-    return { username, password, loading, error, validationError, googleClientId, googleReady, handleLogin, handleGoogleLogin }
+    return { username, password, loading, error, validationError, googleUnavailable, googleReady, handleLogin, handleGoogleLogin }
   },
 }

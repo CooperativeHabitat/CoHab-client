@@ -26,7 +26,6 @@
           <button type="submit" :disabled="loading" class="btn btn-primary w-100">Войти</button>
         </form>
         <button
-          v-if="googleClientId"
           type="button"
           class="btn btn-outline-secondary w-100 mt-3"
           :disabled="!googleReady || loading"
@@ -34,6 +33,7 @@
         >
           Войти через Google
         </button>
+        <p v-if="googleUnavailable" class="form-text mb-0">Вход через Google пока не настроен.</p>
       </div>
 
       <div class="card-footer text-center">

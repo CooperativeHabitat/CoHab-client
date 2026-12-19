@@ -47,13 +47,13 @@ npm run build
 
 | Настройка | Локально | Прод |
 | --- | --- | --- |
-| `VITE_GOOGLE_CLIENT_ID` | ID локального OAuth-клиента в `.env.development.local` | ID продового OAuth-клиента в `.env.production.local` или в аргументе Docker-сборки |
+| `VITE_GOOGLE_CLIENT_ID` | ID локального OAuth-клиента в `.env.development.local` | Для сборки вне Compose — ID продового OAuth-клиента в `.env.production.local` |
 | `GOOGLE_CLIENT_ID` | Тот же ID в `.env` бэкенда | Тот же ID в переменных бэкенда |
 | `GOOGLE_CLIENT_SECRET` | Секрет OAuth-клиента в `.env` бэкенда | Секрет OAuth-клиента в окружении бэкенда |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:5173` | `https://cohab.magofrays.ru` |
 
 `GOOGLE_REDIRECT_URI` должен совпадать с origin страницы, которая открывает popup. Если локальный Vite работает на другом порту, обновите и origin в Google Cloud Console, и переменную бэкенда. Переменные `VITE_*` встраиваются в сборку. Для Docker используйте `--build-arg VITE_GOOGLE_CLIENT_ID=<id>`.
 
-При сборке через Docker Compose основного CoHab укажите `GOOGLE_CLIENT_ID` в его файле `.env`. Compose передаст тот же ID в сборку фронтенда как `VITE_GOOGLE_CLIENT_ID`. После изменения ID пересоберите сервис `cohab-front`.
+Для Docker Compose укажите `GOOGLE_CLIENT_ID` в `.env` основного CoHab. При запуске контейнер фронтенда публикует только этот ID в `/google-config.json`. После установки новой версии фронтенда смена Client ID через Compose требует пересоздания контейнера. Если ID отсутствует, кнопка «Войти через Google» показывает, что вход пока не настроен.
 
 Проверка обновления сессии и обмена Google-кода выполняется командой `npm test`.
