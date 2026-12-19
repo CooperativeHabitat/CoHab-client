@@ -103,6 +103,7 @@ const togglePopup = () => {
 
 const handleProfileClick = () => {
   popupOpen.value = false
+  return router.push({ name: 'Profile' })
 }
 
 const handleLogoutClick = () => {

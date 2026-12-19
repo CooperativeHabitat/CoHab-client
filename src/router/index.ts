@@ -29,6 +29,12 @@ const router = createRouter({
       component: () => import('@/views/FamilySettings/FamilySettings.vue'),
       meta: { requiresAuth: true  }
     },
+    {
+      path: '/profile',
+      name: 'Profile',
+      component: () => import('@/views/Profile/Profile.vue'),
+      meta: { requiresAuth: true }
+    },
     { path: '/verification', redirect: { name: 'Home' } }
   ],
 })

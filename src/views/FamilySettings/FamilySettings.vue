@@ -134,9 +134,9 @@
           <div v-if="activeTab === 'danger'" class="card border-danger">
             <div class="card-body">
               <h5 class="text-danger">Опасная зона</h5>
-              <p>{{ isOwner ? 'Удалятся задачи, роли и приглашение семьи.' : 'Семья исчезнет из вашего списка.' }}</p>
+              <p>{{ isOwner ? 'При выходе владельца семья будет удалена вместе с задачами, ролями и приглашением.' : 'Семья исчезнет из вашего списка.' }}</p>
               <button v-if="membership" class="btn btn-danger" :disabled="removing" @click="removeMembership">
-                {{ isOwner ? 'Удалить семью' : 'Покинуть семью' }}
+                Покинуть семью
               </button>
             </div>
           </div>

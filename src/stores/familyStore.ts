@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import {type Ref, ref} from 'vue'
-import type {CreateInvitation, Family, FamilyMember, Role, Access, PersonalInfo} from "@/types/family.ts"
+import type {CreateInvitation, Family, FamilyMember, Role, Access, Member, PersonalInfo} from "@/types/family.ts"
 import type {Task} from "@/types/task.ts"
 import type { MessageDto } from '@/types/chat'
 import type { ReactiveSocket } from 'rsocket-types'
@@ -76,6 +76,17 @@ const useFamilyStore = defineStore('family', () => {
         if(familyMember && familyMember.family && familyMember.family.id) {
             families.value[familyMember.family.id] = familyMember.family
             profiles.value[familyMember.family.id] = familyMember
+        }
+    }
+
+    function updateMemberProfile(member: Member) {
+        if (member.personalInfo) membersInfo.value[member.id] = member.personalInfo
+        for (const membership of Object.values(profiles.value)) {
+            if (membership.member.id === member.id) membership.member = member
+        }
+        for (const familyMembers of Object.values(members.value)) {
+            const membership = familyMembers.find(entry => entry.value.member.id === member.id)
+            if (membership) membership.value.member = member
         }
     }
 
@@ -167,6 +178,7 @@ const useFamilyStore = defineStore('family', () => {
         loadFamilies,
         addFamily,
         loadTasks,
+        updateMemberProfile,
         familyAccesses,
         can,
         removeFamily,
