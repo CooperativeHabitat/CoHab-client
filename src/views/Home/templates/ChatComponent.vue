@@ -11,6 +11,11 @@
           <span class="visually-hidden">Загрузка...</span>
         </div>
       </div>
+      <div v-else-if="!noMoreHistory && messages.length" class="text-center mb-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" @click="loadOlderMessages">
+          Загрузить более ранние сообщения
+        </button>
+      </div>
       <div v-if="noMoreHistory && messages.length" class="text-center text-muted small mb-3">
         — начало истории —
       </div>
@@ -252,8 +257,6 @@ import {
 } from '@/types/chat'
 
 const PAGE_SIZE = 20
-const MONTH_MS = 31 * 24 * 60 * 60 * 1000
-const MAX_MONTHS_BACK = 12
 
 const SMILEYS: Record<string, string> = {
   ":'(": '😢',
@@ -322,7 +325,6 @@ let suppressAnimation = false
 const historyBusy = ref(false)
 const noMoreHistory = ref(false)
 let historyFamilyId: string | null = null
-let historyWindowStart = 0
 let historyWindowEnd = 0
 let historyPage = 0
 
@@ -656,15 +658,6 @@ const fetchMessagesPage = async (familyId: string, start: number, end: number, p
   return (list as MessageDto[]).filter(m => m && m.messageId)
 }
 
-const ensureScrollable = async () => {
-  await nextTick()
-  const body = chatBody.value
-  if (!body) return
-  if (body.scrollHeight <= body.clientHeight + 40 && !noMoreHistory.value && messages.value.length) {
-    await loadOlderMessages()
-  }
-}
-
 const prependAndRestore = async (familyId: string, page: MessageDto[], body: HTMLElement | undefined) => {
   suppressAnimation = true
   suppressScrollLoad = true
@@ -688,30 +681,18 @@ const loadChatHistory = async () => {
   historyBusy.value = true
   historyFamilyId = familyId
   try {
-    let end = Date.now()
-    for (let attempt = 0; attempt < MAX_MONTHS_BACK; attempt++) {
-      const start = end - MONTH_MS
-      const page = await fetchMessagesPage(familyId, start, end, 0)
-      if (page.length > 0) {
-        historyWindowStart = start
-        historyWindowEnd = end
-        historyPage = 0
-        noMoreHistory.value = false
-        suppressAnimation = true
-        familyStore.loadMessages(familyId, page.reverse())
-        markMessagesAsRead(page)
-        await nextTick()
-        if (familyStore.activeFamilyTab === familyId) {
-          scrollToBottom()
-        }
-        suppressAnimation = false
-        await ensureScrollable()
-        return
-      }
-      end = start
-    }
-    noMoreHistory.value = true
-    familyStore.loadMessages(familyId, [])
+    const end = Date.now()
+    const page = await fetchMessagesPage(familyId, 0, end, 0)
+    if (historyFamilyId !== familyId || activeFamilyTab.value !== familyId) return
+    historyWindowEnd = end
+    historyPage = 0
+    noMoreHistory.value = page.length < PAGE_SIZE
+    suppressAnimation = true
+    familyStore.loadMessages(familyId, page.reverse())
+    markMessagesAsRead(page)
+    await nextTick()
+    if (activeFamilyTab.value === familyId) scrollToBottom()
+    suppressAnimation = false
   } catch (error) {
     console.error('Ошибка загрузки истории:', error)
   } finally {
@@ -728,27 +709,13 @@ const loadOlderMessages = async () => {
   historyBusy.value = true
   const body = chatBody.value
   try {
-    let page = await fetchMessagesPage(familyId, historyWindowStart, historyWindowEnd, historyPage + 1)
-    if (page.length > 0) {
+    const page = await fetchMessagesPage(familyId, 0, historyWindowEnd, historyPage + 1)
+    if (historyFamilyId !== familyId || activeFamilyTab.value !== familyId) return
+    noMoreHistory.value = page.length < PAGE_SIZE
+    if (page.length) {
       historyPage += 1
       await prependAndRestore(familyId, page, body)
-      return
     }
-
-    let end = historyWindowStart
-    for (let attempt = 0; attempt < MAX_MONTHS_BACK; attempt++) {
-      const start = end - MONTH_MS
-      page = await fetchMessagesPage(familyId, start, end, 0)
-      if (page.length > 0) {
-        historyWindowStart = start
-        historyWindowEnd = end
-        historyPage = 0
-        await prependAndRestore(familyId, page, body)
-        return
-      }
-      end = start
-    }
-    noMoreHistory.value = true
   } catch (error) {
     console.error('Ошибка загрузки истории:', error)
   } finally {
