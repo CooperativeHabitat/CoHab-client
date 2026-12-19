@@ -7,9 +7,9 @@
       </div>
 
       <div class="card-body">
-        <div v-if="hasErrors" class="alert alert-danger">
-          <ValidationErrorComponent :error="errorState.validationError" />
-          <AuthErrorComponent :error="errorState.authError" />
+        <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
+        <div v-if="validationError" class="alert alert-danger">
+          <ValidationErrorComponent :error="validationError" />
         </div>
 
         <form @submit.prevent="handleLogin">
@@ -23,8 +23,17 @@
             <input v-model="password" type="password" class="form-control" placeholder="Введите пароль" required />
           </div>
 
-          <button type="submit" class="btn btn-primary w-100">Войти</button>
+          <button type="submit" :disabled="loading" class="btn btn-primary w-100">Войти</button>
         </form>
+        <button
+          v-if="googleClientId"
+          type="button"
+          class="btn btn-outline-secondary w-100 mt-3"
+          :disabled="!googleReady || loading"
+          @click="handleGoogleLogin"
+        >
+          Войти через Google
+        </button>
       </div>
 
       <div class="card-footer text-center">

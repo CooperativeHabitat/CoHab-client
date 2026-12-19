@@ -28,6 +28,9 @@ export default {
     const homeLoading = ref(false)
     const familyMembersLoading = ref(false)
     const tasksLoading = ref(false)
+    const showChecked = ref(false)
+    const pageError = ref('')
+    let taskRequest = 0
     const showEditTaskComponent = ref(false)
     const showCreateInvitationComponent = ref(false)
     const showCreateFamilyForm = ref(false)
@@ -63,7 +66,7 @@ export default {
     }
 
     const showError = (message: string) => {
-      console.error(`Ошибка: ${message}`)
+      pageError.value = message
     }
 
     const checkHasFamily = () => {
@@ -94,24 +97,41 @@ export default {
       }
     }
 
-    const loadTasks = async (familyId: string, force: boolean): Promise<void> => {
-      if(!familyId) return
+    const allows = (permission: string) =>
+      !!activeFamilyTab.value && familyStore.can(activeFamilyTab.value, permission)
+
+    const loadFamilyAccesses = async (familyId: string) => {
+      const access = await apiService.get<Access[]>(`family/${familyId}/accesses`)
+      if (familyStore.families[familyId]) familyStore.familyAccesses[familyId] = access.body
+    }
+
+    const loadTasks = async (familyId: string): Promise<void> => {
+      if (!familyId || familyId !== activeFamilyTab.value || !allows('SHOW_TASKS')) return
+      const request = ++taskRequest
       tasksLoading.value = true
       try {
-        if(!familyStore.tasks[familyId] || force) {
-          const tasksLoad: Task[] = (await apiService.get('task/' + familyId)).body || []
-          familyStore.loadTasks(tasksLoad, familyId)
-        }
+        const path = showChecked.value ? `task/${familyId}?checked=true` : `task/${familyId}/active`
+        const { body } = await apiService.get<Task[]>(path)
+        if (request === taskRequest && familyId === activeFamilyTab.value) familyStore.loadTasks(body, familyId)
       } catch (error) {
-        console.error(error)
-        showError('Ошибка загрузки задач')
+        if (request === taskRequest) showError(error instanceof Error ? error.message : 'Ошибка загрузки задач')
       } finally {
-        tasksLoading.value = false
+        if (request === taskRequest) tasksLoading.value = false
       }
     }
 
+    const changeTaskView = (checked: boolean) => {
+      if (showChecked.value === checked || !activeFamilyTab.value) return
+      showChecked.value = checked
+      void loadTasks(activeFamilyTab.value)
+    }
+
+    const reloadActiveTasks = () => {
+      if (activeFamilyTab.value) return loadTasks(activeFamilyTab.value)
+    }
+
     const loadMembers = async (familyId: string, force: boolean): Promise<void> => {
-      if (!familyId) return
+      if (!familyId || !familyStore.can(familyId, 'SHOW_MEMBERS')) return
       familyMembersLoading.value = true
       try {
         if (!familyStore.members[familyId] || familyStore.members[familyId].length === 0 || force) {
@@ -127,7 +147,7 @@ export default {
     }
 
     const loadRoles = async (familyId: string, force: boolean): Promise<void> => {
-      if (!familyId) return
+      if (!familyId || !familyStore.can(familyId, 'SHOW_ROLES')) return
       try {
         if(!familyStore.roles[familyId] || familyStore.roles[familyId].length === 0 || force) {
           const roles: Role[] = (await apiService.get('role/' + familyId)).body || []
@@ -148,6 +168,7 @@ export default {
     const handleCreateFamily = async (): Promise<void> => {
       if (!newFamilyName.value.trim()) return
       
+      pageError.value = ''
       creatingFamily.value = true
       try {
         const familyMember: FamilyMember = (await apiService.post('family/create', {familyName: newFamilyName.value})).body
@@ -157,7 +178,7 @@ export default {
         newFamilyName.value = ''
       } catch (error) {
         console.error(error)
-        showError('Ошибка создания семьи')
+        showError(error instanceof Error ? error.message : 'Ошибка создания семьи')
       } finally {
         creatingFamily.value = false
       }
@@ -166,7 +187,7 @@ export default {
     const handleMarkTask = async (task: Ref<Task>, newMarked: boolean): Promise<void> => {
       try {
         await apiService.post(`task/mark-check`, {taskId: task.value.id, taskMarked: newMarked})
-        task.value.isMarked = newMarked
+        await reloadActiveTasks()
       } catch (error: any) {
         console.error(error)
         showError(error.message || 'Ошибка отметки задачи')
@@ -176,7 +197,7 @@ export default {
     const handleCheckTask = async (task: Ref<Task>, newChecked: boolean): Promise<void> => {
       try {
         await apiService.post(`task/mark-check`, {taskId: task.value.id, taskChecked: newChecked})
-        task.value.isChecked = newChecked
+        await reloadActiveTasks()
       } catch (error: any) {
         console.error(error)
         showError(error.message || 'Ошибка проверки задачи')
@@ -191,7 +212,7 @@ export default {
     const handleDeleteTask = async (task: Ref<Task>): Promise<void> => {
       try {
         await apiService.delete(`task`, {taskId: task.value.id, familyId: activeFamilyTab.value})
-        familyStore.deleteTask(task.value)
+        await reloadActiveTasks()
       } catch (error: any) {
         console.error(error)
         showError(error.message || 'Ошибка удаления задачи')
@@ -206,9 +227,10 @@ export default {
     const handleJoinFamily = async (): Promise<void> => {
       if (!joinFamilyCode.value.trim()) return
       
+      pageError.value = ''
       joiningFamily.value = true
       try {
-        const familyMember: FamilyMember = (await apiService.post(`family/use-invitation`, {code: joinFamilyCode.value})).body
+        const familyMember: FamilyMember = (await apiService.post(`family/use-invitation`, {code: joinFamilyCode.value.trim()})).body
         familyStore.addFamily(familyMember)
         familyStore.activeFamilyTab = familyMember.family.id
         showJoinFamilyForm.value = false
@@ -249,9 +271,10 @@ export default {
             memberRef.value = updatedMember
           }
         }
+        await Promise.all([loadRoles(data.familyId, true), loadFamilyAccesses(data.familyId)])
       } catch (error) {
         console.error(error)
-        showError('Ошибка назначения роли')
+        showError(error instanceof Error ? error.message : 'Ошибка назначения роли')
       }
     }
 
@@ -271,9 +294,10 @@ export default {
             memberRef.value = updatedMember
           }
         }
+        await Promise.all([loadRoles(data.familyId, true), loadFamilyAccesses(data.familyId)])
       } catch (error) {
         console.error(error)
-        showError('Ошибка снятия роли')
+        showError(error instanceof Error ? error.message : 'Ошибка снятия роли')
       }
     }
 
@@ -290,15 +314,22 @@ export default {
     })
 
 
-    watch(activeFamilyTab, async (newTab, oldTab) => {
-      if (newTab && newTab !== oldTab) {
-        mobileTab.value = 'tasks'
-        await Promise.all([
-          loadMembers(newTab, false),
-          loadTasks(newTab, false),
-          loadRoles(newTab, false)
-        ])
+    const loadFamily = async (familyId: string) => {
+      try {
+        await loadFamilyAccesses(familyId)
+        if (familyId !== activeFamilyTab.value) return
+        await Promise.all([loadMembers(familyId, true), loadTasks(familyId), loadRoles(familyId, true)])
+      } catch (error) {
+        if (familyId === activeFamilyTab.value) showError(error instanceof Error ? error.message : 'Ошибка загрузки семьи')
       }
+    }
+
+    watch(activeFamilyTab, (newTab) => {
+      taskRequest++
+      tasksLoading.value = false
+      showChecked.value = false
+      mobileTab.value = 'tasks'
+      if (newTab) void loadFamily(newTab)
     })
 
     onMounted(async () => {
@@ -308,17 +339,8 @@ export default {
       await loadFamilies()
       checkHasFamily()
 
-      if (!activeFamilyTab.value && userHasFamily.value && Object.keys(families.value).length > 0) {
-        familyStore.activeFamilyTab = Object.keys(families.value)[0]
-      }
-
-      if (activeFamilyTab.value) {
-        await Promise.all([
-          loadMembers(activeFamilyTab.value, false),
-          loadTasks(activeFamilyTab.value, false),
-          loadRoles(activeFamilyTab.value, false)
-        ])
-      }
+      if (activeFamilyTab.value) await loadFamily(activeFamilyTab.value)
+      else if (userHasFamily.value) familyStore.activeFamilyTab = Object.keys(families.value)[0]
     })
 
     onUnmounted(() => {
@@ -329,6 +351,11 @@ export default {
       homeLoading,
       familyMembersLoading,
       tasksLoading,
+      showChecked,
+      pageError,
+      allows,
+      changeTaskView,
+      reloadActiveTasks,
       showEditTaskComponent,
       showCreateInvitationComponent,
       showCreateFamilyForm,

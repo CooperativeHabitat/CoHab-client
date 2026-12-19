@@ -1,3 +1,5 @@
+import { getAccessToken } from './api'
+import { sessionEnded } from './session'
 import { BufferEncoders, encodeBearerAuthMetadata, encodeCompositeMetadata, encodeRoute, IdentitySerializer, JsonSerializer, MESSAGE_RSOCKET_AUTHENTICATION, MESSAGE_RSOCKET_COMPOSITE_METADATA, MESSAGE_RSOCKET_ROUTING, RSocketClient } from 'rsocket-core';
 import RSocketWebSocketClient from 'rsocket-websocket-client';
 import { Observable } from 'rxjs';
@@ -7,6 +9,11 @@ const RSOCKET_URL = import.meta.env.VITE_COHAB_RSOCKET_URL || 'ws://localhost:70
 const MAX_STREAM_ID = 2147483647;
 
 let rsocketConnection: ReactiveSocket<any, any> | null = null;
+
+window.addEventListener(sessionEnded, () => {
+  rsocketConnection?.close()
+  rsocketConnection = null
+})
 
 function decodeResponse(payload: Payload<any, any>): any {
     if (!payload.data) return null;
@@ -46,8 +53,8 @@ async function connect(): Promise<ReactiveSocket<any, any>> {
 
 export const rsocketService = {
   
-  createMetadata(route: string) {
-    const jwtToken = localStorage.getItem('token')!!;
+  async createMetadata(route: string) {
+    const jwtToken = await getAccessToken();
     return encodeCompositeMetadata([
         [MESSAGE_RSOCKET_ROUTING, encodeRoute(route)],
         [MESSAGE_RSOCKET_AUTHENTICATION, encodeBearerAuthMetadata(jwtToken)]
@@ -55,7 +62,7 @@ export const rsocketService = {
   },
 
   async requestStream(route: string, data?: any): Promise<Observable<any>> {
-    const metadata = this.createMetadata(route)
+    const metadata = await this.createMetadata(route)
     const socket = await connect();
     console.log("request stream: " + route)
     
@@ -90,7 +97,7 @@ export const rsocketService = {
   },
 
   async fireAndForget(route: string, data?: any): Promise<void> {
-    const metadata = this.createMetadata(route)
+    const metadata = await this.createMetadata(route)
     const socket = await connect();
     console.log("sending data: "+ data)
     const dataBuff = Buffer.from(JSON.stringify(data))
@@ -102,8 +109,8 @@ export const rsocketService = {
   },
 
 async requestResponse(route: string, data?: any): Promise<any> {
+    const metadata = await this.createMetadata(route)
     const socket = await connect();
-    const metadata = this.createMetadata(route)
     const dataBuff = Buffer.from(JSON.stringify(data))
     
     return new Promise((resolve, reject) => {

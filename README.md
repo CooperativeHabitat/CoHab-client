@@ -40,3 +40,18 @@ npm run dev
 ```sh
 npm run build
 ```
+
+## Вход через Google
+
+Создайте OAuth-клиент типа **Web application** в Google Cloud Console. В **Authorized JavaScript origins** добавьте `http://localhost:5173` для локального Vite и `https://cohab.magofrays.ru` для продового фронтенда. В popup-режиме поле **Authorized redirect URIs** можно оставить пустым.
+
+| Настройка | Локально | Прод |
+| --- | --- | --- |
+| `VITE_GOOGLE_CLIENT_ID` | ID локального OAuth-клиента в `.env.development.local` | ID продового OAuth-клиента в `.env.production.local` или в аргументе Docker-сборки |
+| `GOOGLE_CLIENT_ID` | Тот же ID в `.env` бэкенда | Тот же ID в переменных бэкенда |
+| `GOOGLE_CLIENT_SECRET` | Секрет OAuth-клиента в `.env` бэкенда | Секрет OAuth-клиента в окружении бэкенда |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:5173` | `https://cohab.magofrays.ru` |
+
+`GOOGLE_REDIRECT_URI` должен совпадать с origin страницы, которая открывает popup. Если локальный Vite работает на другом порту, обновите и origin в Google Cloud Console, и переменную бэкенда. Переменные `VITE_*` встраиваются в сборку. Для Docker используйте `--build-arg VITE_GOOGLE_CLIENT_ID=<id>`.
+
+Проверка обновления сессии и обмена Google-кода выполняется командой `npm test`.

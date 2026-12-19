@@ -13,13 +13,14 @@
         </div>
 
         <div class="card-body flex-grow-1 overflow-auto">
+          <p v-if="actionError" class="alert alert-danger" role="alert">{{ actionError }}</p>
           <ul class="nav nav-tabs mb-3">
             <li class="nav-item">
               <button :class="['nav-link', { active: activeTab === 'general' }]" @click="activeTab = 'general'">
                 Основное
               </button>
             </li>
-            <li class="nav-item">
+            <li v-if="canShowRoles" class="nav-item">
               <button :class="['nav-link', { active: activeTab === 'roles' }]" @click="activeTab = 'roles'">
                 Роли
               </button>
@@ -37,20 +38,20 @@
               <div class="d-flex gap-3 align-items-end">
                 <div class="flex-grow-1">
                   <label class="form-label">Название семьи</label>
-                  <input v-model="familyNameModel" type="text" placeholder="Название семьи" class="form-control" />
+                  <input v-model="familyNameModel" :readonly="!canRename" type="text" placeholder="Название семьи" class="form-control" />
                 </div>
-                <button @click="saveFamilyName" :disabled="saving" class="btn btn-secondary">
+                <button v-if="canRename" @click="saveFamilyName" :disabled="saving" class="btn btn-secondary">
                   {{ saving ? 'Сохранение...' : 'Сохранить' }}
                 </button>
               </div>
             </div>
           </div>
 
-          <div v-if="activeTab === 'roles'" class="card">
+          <div v-if="activeTab === 'roles' && canShowRoles" class="card">
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <p class="text-muted mb-0">Управление ролями участников</p>
-                <button class="btn btn-primary btn-sm" @click="showCreateRoleForm = !showCreateRoleForm">
+                <button v-if="canManageRoles" class="btn btn-primary btn-sm" @click="showCreateRoleForm = !showCreateRoleForm">
                   {{ showCreateRoleForm ? 'Отмена' : 'Создать роль' }}
                 </button>
               </div>
@@ -119,7 +120,7 @@
                       <ul class="mb-0 small text-muted">
                         <li v-for="access in role.accessList" :key="access.accessName">{{ access.description }}</li>
                       </ul>
-                      <div class="d-flex gap-2 mt-2">
+                      <div v-if="canManageRoles" class="d-flex gap-2 mt-2">
                         <button @click="editRole(role)" class="btn btn-outline-secondary btn-sm">Изменить</button>
                         <button @click="deleteRole(role)" class="btn btn-outline-danger btn-sm">Удалить</button>
                       </div>
@@ -133,8 +134,10 @@
           <div v-if="activeTab === 'danger'" class="card border-danger">
             <div class="card-body">
               <h5 class="text-danger">Опасная зона</h5>
-              <p class="text-muted">Эти действия нельзя отменить</p>
-              <button class="btn btn-danger">Покинуть семью</button>
+              <p>{{ isOwner ? 'Удалятся задачи, роли и приглашение семьи.' : 'Семья исчезнет из вашего списка.' }}</p>
+              <button v-if="membership" class="btn btn-danger" :disabled="removing" @click="removeMembership">
+                {{ isOwner ? 'Удалить семью' : 'Покинуть семью' }}
+              </button>
             </div>
           </div>
         </div>
@@ -145,15 +148,16 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, unref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ValidationError } from "@/error/types/serverErrorResponses"
 import ValidationErrorComponent from "@/error/templates/ValidationErrorComponent.vue"
-import type { Family, FamilyMember, Role } from '@/types/family'
+import type { Access, FamilyMember, Role } from '@/types/family'
 import { apiService } from '@/services/api'
 import { ProblemDetail } from '@/error/types/serverErrorResponses'
 import useFamilyStore from "@/stores/familyStore.ts"
 
 const route = useRoute()
+const router = useRouter()
 const familyStore = useFamilyStore()
 const activeTab = ref('general')
 const familyNameModel = ref('')
@@ -164,6 +168,20 @@ const saving = ref(false)
 const rolesLoading = ref(false)
 
 const familyId = computed(() => route.params.familyId as string)
+const membership = computed(() => familyStore.profiles[familyId.value])
+const isOwner = computed(() => {
+  const profile = membership.value
+  return !!profile && profile.family.createdBy === profile.member.id
+})
+const canRename = computed(() => familyStore.can(familyId.value, 'RENAME_FAMILY'))
+const canShowRoles = computed(() => familyStore.can(familyId.value, 'SHOW_ROLES'))
+const canManageRoles = computed(() => familyStore.can(familyId.value, 'MANAGE_ROLE'))
+const actionError = ref('')
+const removing = ref(false)
+
+const showError = (error: unknown, fallback: string) => {
+  actionError.value = error instanceof Error ? error.message : fallback
+}
 
 const currentRoles = computed(() => {
   return familyStore.roles[familyId.value]?.map(r => r.value) || []
@@ -182,6 +200,7 @@ const sortedRoles = computed(() => {
 
 
 const loadRoles = async (force: boolean = false) => {
+  if (!canShowRoles.value) return
   const existing = familyStore.roles[familyId.value]
   if (!force && existing && existing.length > 0) {
     return
@@ -210,19 +229,6 @@ const loadFamilies = async () => {
   }
 }
 
-const loadMembers = async () => {
-  const existing = familyStore.members[familyId.value]
-  if (existing && existing.length > 0) {
-    return
-  }
-  try {
-    const members: FamilyMember[] = (await apiService.get(`family/${familyId.value}/members`)).body || []
-    familyStore.loadMembers(members)
-  } catch (err) {
-    console.error('Ошибка загрузки участников:', err)
-  }
-}
-
 const loadAccesses = async () => {
   if (!familyStore.accesses || familyStore.accesses.length === 0) {
     try {
@@ -238,15 +244,12 @@ const saveFamilyName = async () => {
   saving.value = true
   error.value = null
   try {
-    const result = await apiService.put('family', {
+    const result = await apiService.put<FamilyMember>('family', {
       familyId: familyId.value,
       familyName: familyNameModel.value
     })
     
-    const family = familyStore.families[familyId.value]
-    if (family) {
-      family.value = result.body.family
-    }
+    familyStore.addFamily(result.body)
   } catch (err) {
     if (err instanceof ProblemDetail) {
       error.value = new ValidationError(err)
@@ -295,7 +298,7 @@ const saveRole = async () => {
     await loadRoles(true)
     cancelEdit()
   } catch (err) {
-    console.error('Ошибка сохранения роли:', err)
+    showError(err, 'Ошибка сохранения роли')
   }
 }
 
@@ -324,18 +327,48 @@ const deleteRole = async (role: Role) => {
       if (index !== -1) roles.splice(index, 1)
     }
   } catch (err) {
-    console.error('Ошибка удаления роли:', err)
+    showError(err, 'Ошибка удаления роли')
   }
 }
 
 const loadFamilyContent = async () => {
-  familyStore.activeFamilyTab = familyId.value
-  await Promise.all([
-    loadAccesses(),
-    loadFamilyData(),
-    loadRoles(),
-    loadMembers()
-  ])
+  const id = familyId.value
+  actionError.value = ''
+  await loadFamilyData()
+  if (id !== familyId.value) return
+  if (!membership.value) {
+    await router.replace({ name: 'Home' })
+    return
+  }
+  familyStore.activeFamilyTab = id
+  try {
+    const { body } = await apiService.get<Access[]>(`family/${id}/accesses`)
+    if (id !== familyId.value) return
+    familyStore.familyAccesses[id] = body
+    await Promise.all([loadAccesses(), loadRoles(true)])
+  } catch (error) {
+    showError(error, 'Не удалось загрузить настройки семьи')
+  }
+}
+
+const removeMembership = async () => {
+  if (removing.value || !membership.value) return
+  const id = familyId.value
+  const owner = isOwner.value
+  const name = membership.value.family.familyName
+  if (!window.confirm(owner ? `Удалить семью «${name}»?` : `Покинуть семью «${name}»?`)) return
+
+  removing.value = true
+  actionError.value = ''
+  try {
+    await apiService.delete(owner ? `family/${id}` : `family/${id}/members/me`)
+    familyStore.removeFamily(id)
+    await router.replace({ name: 'Home' })
+  } catch (error) {
+    showError(error, 'Не удалось изменить участие в семье')
+  } finally {
+    removing.value = false
+  }
 }
 
 onMounted(loadFamilyContent)

@@ -6,8 +6,8 @@ import type { MessageDto } from '@/types/chat'
 import type { ReactiveSocket } from 'rsocket-types'
 
 const useFamilyStore = defineStore('family', () => {
-    const families = ref<Record<string, Ref<Family>>>({})
-    const profiles = ref<Record<string, Ref<FamilyMember>>>({})
+    const families = ref<Record<string, Family>>({})
+    const profiles = ref<Record<string, FamilyMember>>({})
     const roles = ref<Record<string, Ref<Role>[]>>({})
     const familiesLoaded = ref<boolean>(false)
     const members = ref<Record<string, Ref<FamilyMember>[]>>({'add':[]})
@@ -19,52 +19,43 @@ const useFamilyStore = defineStore('family', () => {
     const accesses = ref<Access[]>()
     const messages = ref<Record<string, MessageDto[]>>({})
 
-    function updateTask(task: Task){
-        if (activeFamilyTab.value) {
-            const familyTasks = tasks.value[activeFamilyTab.value]
-            if (familyTasks) {
-                const taskIndex = familyTasks.findIndex(
-                    (t: Ref<Task>) => t.value.id === task.id
-                )
-                if(taskIndex !== -1 && familyTasks[taskIndex]) {
-                    familyTasks[taskIndex].value = task
-                }
-            }
-        }
-    }
+    const familyAccesses = ref<Record<string, Access[]>>({})
 
     function loadAccesses(newAccesses: Access[]) {
         accesses.value = newAccesses
     }
 
     function loadRoles(familyId: string, newRoles: Role[]) {
-        if(newRoles.length > 0){
-            roles.value[familyId] = newRoles.map(role => ref(role))
+        roles.value[familyId] = newRoles.map(role => ref(role))
+    }
+
+    function can(familyId: string, permission: string) {
+        const profile = profiles.value[familyId]
+        if (profile?.member.id && profile.member.id === profile.family.createdBy) return true
+        return familyAccesses.value[familyId]?.some(access => access.accessName === permission)
+            || false
+    }
+
+    function removeFamily(familyId: string) {
+        delete families.value[familyId]
+        delete profiles.value[familyId]
+        delete roles.value[familyId]
+        delete members.value[familyId]
+        delete tasks.value[familyId]
+        delete familyAccesses.value[familyId]
+        delete messages.value[familyId]
+        if (activeFamilyTab.value === familyId) {
+            activeFamilyTab.value = Object.keys(families.value)[0]
+            editTask.value = null
+            createInvitation.value = undefined
         }
     }
 
-    function deleteTask(task: Task){
-        if (activeFamilyTab.value) {
-            const familyTasks = tasks.value[activeFamilyTab.value]
-            if (familyTasks) {
-                const taskIndex = familyTasks.findIndex(
-                    (t: Ref<Task>) => t.value.id === task.id
-                )
-                if(taskIndex !== -1) {
-                    familyTasks.splice(taskIndex, 1);
-                }
-            }
-        }
-    }
-
-    function addTask(task: Task) {
-        const familyId = activeFamilyTab.value
-        if (!familyId) return
-        if (!tasks.value[familyId]) {
-            tasks.value[familyId] = [ref(task)]
-        } else {
-            tasks.value[familyId].push(ref(task))
-        }
+    function reset() {
+        for (const id of Object.keys(families.value)) removeFamily(id)
+        activeFamilyTab.value = undefined
+        familiesLoaded.value = false
+        membersInfo.value = {}
     }
 
     function loadMembers(familyMembers: FamilyMember[]) {
@@ -83,21 +74,19 @@ const useFamilyStore = defineStore('family', () => {
 
     function addFamily(familyMember: FamilyMember) {
         if(familyMember && familyMember.family && familyMember.family.id) {
-            families.value[familyMember.family.id] = ref(familyMember.family)
-            profiles.value[familyMember.family.id] = ref(familyMember)
+            families.value[familyMember.family.id] = familyMember.family
+            profiles.value[familyMember.family.id] = familyMember
         }
     }
 
     function loadTasks(loadedTasks: Task[], familyId: string) {
-        if(loadedTasks.length > 0) {
-            tasks.value[familyId] = loadedTasks.map(task => ref(task))
-        }
+        tasks.value[familyId] = loadedTasks.map(task => ref(task))
     }
 
     function loadFamilies(familyMembers: FamilyMember[]) {
         familyMembers.forEach(profile => {
-            profiles.value[profile.family.id] = ref(profile)
-            families.value[profile.family.id] = ref(profile.family)
+            profiles.value[profile.family.id] = profile
+            families.value[profile.family.id] = profile.family
         })
         familiesLoaded.value = true
     }
@@ -178,9 +167,10 @@ const useFamilyStore = defineStore('family', () => {
         loadFamilies,
         addFamily,
         loadTasks,
-        updateTask,
-        addTask,
-        deleteTask,
+        familyAccesses,
+        can,
+        removeFamily,
+        reset,
         loadAccesses,
         createInvitation,
         loadRoles,

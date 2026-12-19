@@ -27,8 +27,8 @@
 
           <div class="mb-3">
             <label class="form-label">Исполнитель</label>
-            <select v-model="form.issuedToId" class="form-select">
-              <option value="" disabled>Выберите исполнителя</option>
+            <select v-model="form.issuedToId" :disabled="!canAssign" class="form-select">
+              <option value="">{{ familyStore.editTask?.issuedTo.username ?? 'Я' }}</option>
               <option v-for="member in familyMembers" :key="member.value?.id" :value="member.value?.id">
                 {{ formatMemberName(member.value) }}
               </option>
@@ -37,13 +37,14 @@
 
           <div class="mb-3">
             <label class="form-label">Срок выполнения</label>
+            <p v-if="familyStore.editTask" class="form-text">Текущий срок {{ familyStore.editTask.dueDate }}</p>
             <input v-model="form.dueDate" type="datetime-local" class="form-control" />
           </div>
         </div>
 
         <div class="modal-footer">
           <button @click="$emit('close')" class="btn btn-secondary">Отмена</button>
-          <button @click="saveTask" :disabled="isSaving || !form.taskName.trim()" class="btn btn-primary">
+          <button @click="saveTask" :disabled="isSaving || !form.taskName.trim() || (!form.taskId && !form.dueDate)" class="btn btn-primary">
             <span v-if="isSaving" class="spinner-border spinner-border-sm me-1"></span>
             {{ isSaving ? 'Сохранение...' : familyStore.editTask ? 'Сохранить' : 'Создать' }}
           </button>
@@ -72,6 +73,11 @@ const familyMembers = computed(() => {
   return tab ? familyStore.members[tab] || [] : []
 })
 
+const canAssign = computed(() => {
+  const familyId = familyStore.activeFamilyTab
+  return !!familyId && familyStore.can(familyId, 'ASSIGN_TASK')
+})
+
 const form = ref({
   taskId: '',
   taskName: '',
@@ -83,13 +89,6 @@ const form = ref({
 const isSaving = ref(false)
 const errorState = ref<{ validationError: ValidationError | null }>({ validationError: null })
 const hasErrors = computed(() => errorState.value.validationError !== null)
-
-const formatDateTimeLocal = (date: Date | string): string => {
-  if (!date) return ''
-  const d = new Date(date)
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
-  return d.toISOString().slice(0, 16)
-}
 
 const formatMemberName = (member: FamilyMember | undefined): string => {
   if (!member) return 'Неизвестный'
@@ -104,36 +103,37 @@ const updateForm = () => {
     taskName: task.taskName || '',
     description: task.description || '',
     issuedToId: task.issuedTo?.id || '',
-    dueDate: formatDateTimeLocal(task.dueDate || new Date()),
+    dueDate: '',
   } : {
     taskId: '',
     taskName: '',
     description: '',
     issuedToId: '',
-    dueDate: formatDateTimeLocal(new Date()),
+    dueDate: '',
   }
 }
 
 const saveTask = async () => {
-  if (!form.value.taskName.trim()) return
+  const familyId = familyStore.activeFamilyTab
+  if (isSaving.value || !familyId || !form.value.taskName.trim() || (!form.value.taskId && !form.value.dueDate)) return
   
   isSaving.value = true
+  errorState.value.validationError = null
   try {
     const body = {
       taskId: form.value.taskId || null,
       taskName: form.value.taskName,
       description: form.value.description,
-      familyId: familyStore.activeFamilyTab,
-      issuedTo: form.value.issuedToId,
-      dueDate: form.value.dueDate
+      familyId,
+      issuedTo: canAssign.value && form.value.issuedToId !== familyStore.editTask?.issuedTo.id
+        ? form.value.issuedToId || undefined
+        : undefined,
+      dueDate: form.value.dueDate || undefined
     }
 
     const response = body.taskId
-      ? await apiService.put('task/update', body)
-      : await apiService.post('task/create', body)
-
-    if (body.taskId) familyStore.updateTask(response.body)
-    else familyStore.addTask(response.body)
+      ? await apiService.put<Task>('task/update', body)
+      : await apiService.post<Task>('task/create', body)
 
     emit('saved', response.body)
     emit('close')

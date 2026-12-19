@@ -8,7 +8,7 @@
     
     <template v-else>
       <div class="card-header bg-body-tertiary border-bottom d-flex justify-content-end align-items-center py-2 gap-2">
-        <button @click="$emit('invite')" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Пригласить">
+        <button v-if="canInvite" @click="$emit('invite')" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Пригласить">
           <i class="bi bi-person-plus me-1"></i>Пригласить
         </button>
         <button @click="$emit('settings')" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Настройки">
@@ -27,7 +27,7 @@
           <div v-for="member in members" :key="member.value?.id || member.id">
             <FamilyMemberCard 
               :member="member"
-              :available-roles="availableRoles"
+              :available-roles="canManageRoles ? availableRoles : []"
               @assign-role="$emit('assign-role', $event)"
               @detach-role="$emit('detach-role', $event)" />
           </div>
@@ -46,6 +46,8 @@ defineProps<{
   members: any[]
   membersLoading: boolean
   availableRoles: Ref<Role>[]
+  canInvite: boolean
+  canManageRoles: boolean
 }>()
 
 defineEmits<{

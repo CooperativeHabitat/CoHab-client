@@ -55,10 +55,10 @@
           >
             <i class="bi bi-check2-all me-1"></i>{{ task.value.isChecked ? 'Снять проверку' : 'Проверить' }}
           </button>
-          <button @click="$emit('edit-task', task)" class="btn btn-outline-secondary btn-sm py-0 px-1" title="Редактировать">
+          <button v-if="canUpdate || canCheckTask" @click="$emit('edit-task', task)" class="btn btn-outline-secondary btn-sm py-0 px-1" title="Редактировать">
             <EditIcon :size="12" />
           </button>
-          <button @click="$emit('delete-task', task)" class="btn btn-outline-danger btn-sm py-0 px-1" title="Удалить">
+          <button v-if="canDelete || canCheckTask" @click="$emit('delete-task', task)" class="btn btn-outline-danger btn-sm py-0 px-1" title="Удалить">
             <TrashIcon :size="12" />
           </button>
         </div>
@@ -68,14 +68,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, type Ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import { ClockIcon, EditIcon, TrashIcon } from 'lucide-vue-next'
 import type { Task, } from '@/types/task'
 import type { Member } from '@/types/family'
 
 interface Props {
   task: Ref<Task>
-  currentUserId: string
+  currentUserId?: string
+  canUpdate: boolean
+  canDelete: boolean
 }
 
 const props = defineProps<Props>()
@@ -87,12 +89,15 @@ defineEmits<{
 }>()
 
 const now = ref(new Date())
-onMounted(() => setInterval(() => now.value = new Date(), 60000))
+let clock: ReturnType<typeof setInterval> | undefined
+onMounted(() => { clock = setInterval(() => now.value = new Date(), 60000) })
+onUnmounted(() => clearInterval(clock))
 
-const isOverdue = computed(() => new Date(props.task.value.dueDate) < now.value)
+const deadline = computed(() => new Date(props.task.value.dueDate + 'T23:59:59'))
+const isOverdue = computed(() => !props.task.value.isChecked && deadline.value < now.value)
 const deadlineProgress = computed(() => {
   const created = new Date(props.task.value.createdDate).getTime()
-  const due = new Date(props.task.value.dueDate).getTime()
+  const due = deadline.value.getTime()
   const current = now.value.getTime()
   if (current >= due) return 100
   if (current <= created) return 0
@@ -100,11 +105,10 @@ const deadlineProgress = computed(() => {
 })
 
 const timeLeft = computed(() => {
-  const diff = new Date(props.task.value.dueDate).getTime() - now.value.getTime()
-  if (diff <= 0) return 'Просрочено'
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24))
-  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
-  return days > 0 ? `${days} дн. ${hours} ч.` : `${hours} ч.`
+  if (props.task.value.isChecked) return ''
+  if (isOverdue.value) return 'Просрочено'
+  if (deadline.value.toDateString() === now.value.toDateString()) return 'Срок сегодня'
+  return ''
 })
 
 const canMarkTask = computed(() => props.currentUserId === props.task.value.issuedTo.id)
