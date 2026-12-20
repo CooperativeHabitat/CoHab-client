@@ -13,6 +13,10 @@
         </div>
       </div>
 
+      <div v-else-if="!familyStore.familiesLoaded">
+        <button type="button" class="btn btn-outline-secondary" @click="loadFamilies">Повторить загрузку семей</button>
+      </div>
+
       <template v-else>
         <div class="card shadow-sm flex-grow-1 d-flex flex-column overflow-hidden">
           <!-- Заголовок с вкладками семей -->

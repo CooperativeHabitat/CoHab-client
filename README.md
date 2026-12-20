@@ -1,59 +1,28 @@
-# cohab-app
+# CoHab Frontend
 
-This template should help get you started developing with Vue 3 in Vite.
+Веб-клиент для семейных задач, чата и уведомлений. [Открыть CoHab](https://cohab.magofrays.ru)
 
-## Recommended IDE Setup
+## Локальный запуск
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+Понадобятся Node.js 20.19+ в ветке 20 или Node.js 22.12+ и запущенные сервисы [CoHab-family](https://github.com/CooperativeHabitat/CoHab-family) и [CoHab-chat](https://github.com/CooperativeHabitat/CoHab-chat).
 
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd) 
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
-npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
+```bash
+npm ci
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
-
-```sh
-npm run build
-```
+Откройте [http://localhost:5173](http://localhost:5173). Адреса API и RSocket можно переопределить в `.env.development.local` через `VITE_COHAB_API_URL` и `VITE_COHAB_RSOCKET_URL`.
 
 ## Вход через Google
 
-Создайте OAuth-клиент типа **Web application** в Google Cloud Console. В **Authorized JavaScript origins** добавьте `http://localhost:5173` для локального Vite и `https://cohab.magofrays.ru` для продового фронтенда. В popup-режиме поле **Authorized redirect URIs** можно оставить пустым.
+Для локального запуска добавьте `VITE_GOOGLE_CLIENT_ID` в `.env.development.local`. В Docker Compose задайте `GOOGLE_CLIENT_ID` в `.env` основного CoHab и пересоберите `cohab-front`. Используйте тот же Client ID на бэкенде. [Настройка бэкенда](https://github.com/CooperativeHabitat/CoHab-family#api)
 
-| Настройка | Локально | Прод |
-| --- | --- | --- |
-| `VITE_GOOGLE_CLIENT_ID` | ID локального OAuth-клиента в `.env.development.local` | Для сборки вне Compose — ID продового OAuth-клиента в `.env.production.local` |
-| `GOOGLE_CLIENT_ID` | Тот же ID в `.env` бэкенда | Тот же ID в переменных бэкенда |
-| `GOOGLE_CLIENT_SECRET` | Секрет OAuth-клиента в `.env` бэкенда | Секрет OAuth-клиента в окружении бэкенда |
-| `GOOGLE_REDIRECT_URI` | `http://localhost:5173` | `https://cohab.magofrays.ru` |
+## Проверки
 
-`GOOGLE_REDIRECT_URI` должен совпадать с origin страницы, которая открывает popup. Если локальный Vite работает на другом порту, обновите и origin в Google Cloud Console, и переменную бэкенда. Переменные `VITE_*` встраиваются в сборку. Для Docker используйте `--build-arg VITE_GOOGLE_CLIENT_ID=<id>`.
+`npm test` запускает тесты. `npm run build` проверяет типы и собирает фронтенд.
 
-Для Docker Compose укажите `GOOGLE_CLIENT_ID` в `.env` основного CoHab. Compose передаст его фронтенду через аргумент сборки `VITE_GOOGLE_CLIENT_ID`. После смены ID пересоберите сервис `cohab-front`. Если ID отсутствует, кнопка «Войти через Google» показывает, что вход пока не настроен.
+## Фоновые фотографии
 
-Проверка обновления сессии и обмена Google-кода выполняется командой `npm test`.
+Фотографии из [Lorem Picsum](https://picsum.photos/) используются по [лицензии Unsplash](https://unsplash.com/license).
+
+Авторы — [Philippe Wuyts](https://unsplash.com/photos/_h7aBovKia4), [Joseph Barrientos](https://unsplash.com/photos/xcC5ozHk_N8), [Wolfgang Lutz](https://unsplash.com/photos/yOujaSETXlo), [Alexey Topolyanskiy](https://unsplash.com/photos/-oWyJoSqBRM), [Andrew Ridley](https://unsplash.com/photos/Kt5hRENuotI), [Andrew Coelho](https://unsplash.com/photos/VB-w_3dnyvI).

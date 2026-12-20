@@ -20,14 +20,18 @@ const browser = window as Window & { google?: GoogleIdentity }
 let loading: Promise<GoogleIdentity> | undefined
 
 function loadGoogleIdentity(): Promise<GoogleIdentity> {
-  if (browser.google) return Promise.resolve(browser.google)
+  if (browser.google?.accounts?.oauth2) return Promise.resolve(browser.google)
   loading ??= new Promise<GoogleIdentity>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
     script.async = true
     script.onload = () => {
-      if (browser.google) resolve(browser.google)
-      else reject(new Error('Вход через Google недоступен'))
+      if (browser.google?.accounts?.oauth2) {
+        resolve(browser.google)
+      } else {
+        script.remove()
+        reject(new Error('Вход через Google недоступен'))
+      }
     }
     script.onerror = () => {
       script.remove()

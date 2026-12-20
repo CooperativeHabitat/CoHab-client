@@ -7,14 +7,15 @@ export interface BackgroundPreset {
   thumb: string | null
 }
 
+const BACKGROUND_IDS = ['mountains', 'canyon', 'peak', 'waterfall', 'lake', 'coast']
+
 const PRESETS: BackgroundPreset[] = [
   { id: 'default', url: null, thumb: null },
-  { id: 'mountains', url: 'https://picsum.photos/id/1015/1920/1080', thumb: 'https://picsum.photos/id/1015/160/90' },
-  { id: 'canyon', url: 'https://picsum.photos/id/1016/1920/1080', thumb: 'https://picsum.photos/id/1016/160/90' },
-  { id: 'peak', url: 'https://picsum.photos/id/1018/1920/1080', thumb: 'https://picsum.photos/id/1018/160/90' },
-  { id: 'waterfall', url: 'https://picsum.photos/id/1039/1920/1080', thumb: 'https://picsum.photos/id/1039/160/90' },
-  { id: 'lake', url: 'https://picsum.photos/id/1036/1920/1080', thumb: 'https://picsum.photos/id/1036/160/90' },
-  { id: 'coast', url: 'https://picsum.photos/id/1050/1920/1080', thumb: 'https://picsum.photos/id/1050/160/90' }
+  ...BACKGROUND_IDS.map(id => ({
+    id,
+    url: `${import.meta.env.BASE_URL}backgrounds/${id}.jpg`,
+    thumb: `${import.meta.env.BASE_URL}backgrounds/${id}-thumb.jpg`,
+  })),
 ]
 
 const STORAGE_KEY = 'cohab-background'

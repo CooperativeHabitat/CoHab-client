@@ -39,7 +39,6 @@ export default {
     const joinFamilyCode = ref('')
     const creatingFamily = ref(false)
     const joiningFamily = ref(false)
-    const userHasFamily = ref(true)
     const mobileTab = ref<'tasks' | 'members' | 'chat'>('tasks')
     const sideTab = ref<'chat' | 'members'>('chat')
     const isMobileView = ref(false)
@@ -69,10 +68,6 @@ export default {
       pageError.value = message
     }
 
-    const checkHasFamily = () => {
-      userHasFamily.value = Object.keys(families.value).length > 0
-    }
-
     const checkMobileView = () => {
       isMobileView.value = window.innerWidth < 768
     }
@@ -83,12 +78,13 @@ export default {
     }
 
     const loadFamilies = async (): Promise<void> => {
+      if (homeLoading.value || familyStore.familiesLoaded) return
       homeLoading.value = true
+      pageError.value = ''
       try {
-        if (!familyStore.familiesLoaded) {
-          const familiesLoad: FamilyMember[] = (await apiService.get('member/families')).body || []
-          familyStore.loadFamilies(familiesLoad)
-        }
+        const { body } = await apiService.get<FamilyMember[]>('member/families')
+        familyStore.loadFamilies(body)
+        familyStore.activeFamilyTab ??= Object.keys(families.value)[0]
       } catch (error) {
         console.error(error)
         showError('Ошибка загрузки семей')
@@ -367,11 +363,9 @@ export default {
       checkMobileView()
       window.addEventListener('resize', checkMobileView)
 
-      await loadFamilies()
-      checkHasFamily()
-
       if (activeFamilyTab.value) await loadFamily(activeFamilyTab.value)
-      else if (userHasFamily.value) familyStore.activeFamilyTab = Object.keys(families.value)[0]
+      else if (familyStore.familiesLoaded) familyStore.activeFamilyTab = Object.keys(families.value)[0]
+      else await loadFamilies()
     })
 
     onUnmounted(() => {
@@ -395,7 +389,6 @@ export default {
       joinFamilyCode,
       creatingFamily,
       joiningFamily,
-      userHasFamily,
       activeFamilyTab,
       familyMembers,
       currentTasks,
@@ -409,6 +402,7 @@ export default {
       showError,
       loadTasks,
       loadMembers,
+      loadFamilies,
       handleCreateFamily,
       showAddTaskForm,
       handleMarkTask,

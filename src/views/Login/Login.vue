@@ -33,7 +33,17 @@
         >
           Войти через Google
         </button>
-        <p v-if="googleUnavailable" class="form-text mb-0">Вход через Google пока не настроен.</p>
+        <p v-if="!googleClientId" class="form-text mb-0">Вход через Google пока не настроен.</p>
+        <p v-else-if="googlePreparing" class="form-text mb-0" role="status">Подключение к Google…</p>
+        <p v-if="googleError" class="form-text text-danger mb-0" role="alert">{{ googleError }}</p>
+        <button
+          v-if="googleClientId && googleError && !googleReady && !googlePreparing"
+          type="button"
+          class="btn btn-link px-0"
+          @click="prepareGoogleLogin"
+        >
+          Повторить подключение
+        </button>
       </div>
 
       <div class="card-footer text-center">

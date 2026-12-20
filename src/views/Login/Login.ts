@@ -15,8 +15,10 @@ export default {
     const loading = ref(false)
     const error = ref('')
     const validationError = ref<ValidationError | null>(null)
-    const googleUnavailable = ref(false)
+    const googleClientId = configuredGoogleClientId()
+    const googlePreparing = ref(false)
     const googleReady = ref(false)
+    const googleError = ref('')
     let googlePopup: Awaited<ReturnType<typeof prepareGooglePopup>> | undefined
 
     const completeLogin = async (signIn: () => Promise<void>) => {
@@ -37,36 +39,39 @@ export default {
       }
     }
 
-    onMounted(async () => {
-      const googleClientId = configuredGoogleClientId()
-      if (!googleClientId) {
-        googleUnavailable.value = true
-        return
-      }
+    const prepareGoogleLogin = async () => {
+      if (!googleClientId || googlePreparing.value || googleReady.value) return
+      googlePreparing.value = true
+      googleError.value = ''
       try {
         googlePopup = await prepareGooglePopup(
           googleClientId,
           (code) => void completeLogin(() => authService.google(code)),
           (message) => {
-            error.value = message ?? ''
+            googleError.value = message ?? ''
             loading.value = false
           },
         )
         googleReady.value = true
       } catch (failure) {
-        error.value = failure instanceof Error ? failure.message : 'Вход через Google недоступен'
+        googleError.value = failure instanceof Error ? failure.message : 'Вход через Google недоступен'
+      } finally {
+        googlePreparing.value = false
       }
-    })
+    }
+
+    onMounted(prepareGoogleLogin)
 
     const handleGoogleLogin = () => {
       if (!googlePopup || loading.value) return
       loading.value = true
       error.value = ''
+      googleError.value = ''
       validationError.value = null
       try {
         googlePopup.requestCode()
       } catch {
-        error.value = 'Не удалось открыть окно входа через Google'
+        googleError.value = 'Не удалось открыть окно входа через Google'
         loading.value = false
       }
     }
@@ -78,6 +83,10 @@ export default {
       }))
     }
 
-    return { username, password, loading, error, validationError, googleUnavailable, googleReady, handleLogin, handleGoogleLogin }
+    return {
+      username, password, loading, error, validationError,
+      googleClientId, googlePreparing, googleReady, googleError,
+      handleLogin, handleGoogleLogin, prepareGoogleLogin,
+    }
   },
 }
