@@ -7,12 +7,9 @@
     </div>
     
     <template v-else>
-      <div class="card-header bg-body-tertiary border-bottom d-flex justify-content-end align-items-center py-2 gap-2">
-        <button v-if="canInvite" @click="$emit('invite')" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Пригласить">
+      <div v-if="canInvite" class="card-header bg-body-tertiary border-bottom d-flex justify-content-end align-items-center py-2 gap-2">
+        <button @click="$emit('invite')" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Пригласить">
           <i class="bi bi-person-plus me-1"></i>Пригласить
-        </button>
-        <button @click="$emit('settings')" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Настройки">
-          <i class="bi bi-gear"></i>
         </button>
       </div>
 
@@ -62,7 +59,6 @@ defineProps<{
 }>()
 
 defineEmits<{
-  settings: []
   invite: []
   'remove-member': [member: FamilyMember]
   'assign-role': [data: { familyId: string; familyMemberId: string; roleName: string }]

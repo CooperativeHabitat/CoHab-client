@@ -148,113 +148,74 @@
                 </li>
               </ul>
 
-              <!-- Десктопная версия: Splitpanes -->
-              <div class="d-none d-md-flex flex-grow-1 overflow-hidden">
-                <Splitpanes class="default-theme" style="height: 100%;">
-                  <Pane :size="33" :min-size="25">
-                    <div class="h-100 d-flex flex-column overflow-hidden">
-                      <ul class="nav nav-pills nav-fill gap-1 flex-shrink-0 mb-2">
-                        <li class="nav-item">
-                          <button :class="['nav-link py-1', { active: sideTab === 'chat' }]" @click="sideTab = 'chat'">
-                            <i class="bi bi-chat-dots me-1"></i>Чат
-                          </button>
-                        </li>
-                        <li class="nav-item">
-                          <button :class="['nav-link py-1', { active: sideTab === 'members' }]" @click="sideTab = 'members'">
-                            <i class="bi bi-people me-1"></i>Участники
-                          </button>
-                        </li>
-                      </ul>
-
-                      <div class="flex-grow-1 overflow-hidden">
-                        <div v-show="sideTab === 'chat'" class="h-100">
-                          <ChatComponent v-if="familyStore.familyAccesses[activeFamilyTab] && allows('SHOW_CHAT')" />
-                        </div>
-
-                        <div v-show="sideTab === 'members'" class="h-100">
-                          <MembersPanel :members="familyMembers"
-                                        :members-loading="familyMembersLoading"
-                                        :available-roles="familyStore.roles[activeFamilyTab] || []"
-                                        :can-invite="allows('GENERATE_INVITE_LINK')"
-                                        :can-manage-roles="allows('MANAGE_MEMBER_ROLES')"
-                                        :can-remove-members="canRemoveMembers"
-                                        :removing-membership="removingMembership"
-                                        @remove-member="handleRemoveMember"
-                                        @settings="navigateToFamilySettings"
-                                        @invite="handleOpenInvitationForm"
-                                        @assign-role="handleAssignRole"
-                                        @detach-role="handleDetachRole" />
-                        </div>
+              <div class="position-relative flex-grow-1 overflow-hidden">
+                <DesktopWindow
+                  window-id="communication"
+                  title="Чат / Участники"
+                  :initial-bounds="[0, 0, 0.39, 1]"
+                  :active="activeWindow === 'communication'"
+                  :class="{ 'd-none d-md-flex': mobileTab === 'tasks' }"
+                  @activate="activeWindow = 'communication'"
+                >
+                  <div class="h-100 d-flex flex-column overflow-hidden">
+                    <div class="btn-group btn-group-sm d-none d-md-flex m-2" aria-label="Общение">
+                      <button type="button" class="btn btn-outline-secondary" :aria-pressed="sideTab === 'chat'"
+                              :class="{ active: sideTab === 'chat' }" @click="sideTab = 'chat'">Чат</button>
+                      <button type="button" class="btn btn-outline-secondary" :aria-pressed="sideTab === 'members'"
+                              :class="{ active: sideTab === 'members' }" @click="sideTab = 'members'">Участники</button>
+                    </div>
+                    <div class="flex-grow-1 overflow-hidden">
+                      <div v-show="communicationTab === 'chat'" class="h-100">
+                        <ChatComponent v-if="familyStore.familyAccesses[activeFamilyTab] && allows('SHOW_CHAT')" />
+                      </div>
+                      <div v-show="communicationTab === 'members'" class="h-100">
+                        <MembersPanel
+                          :members="familyMembers"
+                          :members-loading="familyMembersLoading"
+                          :available-roles="familyStore.roles[activeFamilyTab] || []"
+                          :can-invite="allows('GENERATE_INVITE_LINK')"
+                          :can-manage-roles="allows('MANAGE_MEMBER_ROLES')"
+                          :can-remove-members="canRemoveMembers"
+                          :removing-membership="removingMembership"
+                          @remove-member="handleRemoveMember"
+                          @invite="handleOpenInvitationForm"
+                          @assign-role="handleAssignRole"
+                          @detach-role="handleDetachRole"
+                        />
                       </div>
                     </div>
-                  </Pane>
+                  </div>
+                </DesktopWindow>
 
-                  <Pane :size="67" :min-size="40">
-                    <div class="h-100 position-relative">
-                      <TaskManager :tasks="currentTasks"
-                                   :tasks-loading="tasksLoading"
-                                   v-if="allows('SHOW_TASKS')"
-                                   :current-user-id="familyStore.profiles[activeFamilyTab]?.id"
-                                   :can-create="allows('CREATE_TASK')"
-                                   :can-update="allows('UPDATE_TASK')"
-                                   :can-delete="allows('DELETE_TASK')"
-                                   :show-checked="showChecked"
-                                   @change-view="changeTaskView"
-                                   @mark-task="handleMarkTask"
-                                   @check-task="handleCheckTask"
-                                   @edit-task="handleEditTaskPress"
-                                   @delete-task="handleDeleteTask"
-                                   @refresh="reloadActiveTasks"
-                                   @add-task="showAddTaskForm" />
-                      <EditTaskComponent v-if="showEditTaskComponent" @close="handleCloseTaskForm" @saved="reloadActiveTasks" />
-                    </div>
-                  </Pane>
-                </Splitpanes>
-              </div>
-
-              <!-- Мобильная версия: контент по вкладкам -->
-              <div class="d-md-none flex-grow-1 overflow-hidden">
-                <div v-show="mobileTab === 'tasks'" class="h-100 position-relative">
-                  <TaskManager
-                    :tasks="currentTasks"
-                    :tasks-loading="tasksLoading"
-                    v-if="allows('SHOW_TASKS')"
-                                   :current-user-id="familyStore.profiles[activeFamilyTab]?.id"
-                                   :can-create="allows('CREATE_TASK')"
-                                   :can-update="allows('UPDATE_TASK')"
-                                   :can-delete="allows('DELETE_TASK')"
-                                   :show-checked="showChecked"
-                                   @change-view="changeTaskView"
-                    @mark-task="handleMarkTask"
-                    @check-task="handleCheckTask"
-                    @edit-task="handleEditTaskPress"
-                    @delete-task="handleDeleteTask"
-                    @refresh="reloadActiveTasks"
-                    @add-task="showAddTaskForm"
-                  />
-                  <EditTaskComponent v-if="showEditTaskComponent" @close="handleCloseTaskForm" @saved="reloadActiveTasks" />
-                </div>
-
-                <div v-show="mobileTab === 'chat'" class="h-100">
-                  <ChatComponent v-if="familyStore.familyAccesses[activeFamilyTab] && allows('SHOW_CHAT')" />
-                </div>
-
-                <div v-show="mobileTab === 'members'" class="h-100">
-                  <MembersPanel
-                    :members="familyMembers"
-                    :members-loading="familyMembersLoading"
-                    :available-roles="familyStore.roles[activeFamilyTab] || []"
-                                        :can-invite="allows('GENERATE_INVITE_LINK')"
-                                        :can-manage-roles="allows('MANAGE_MEMBER_ROLES')"
-                                        :can-remove-members="canRemoveMembers"
-                                        :removing-membership="removingMembership"
-                                        @remove-member="handleRemoveMember"
-                    @settings="navigateToFamilySettings"
-                    @invite="handleOpenInvitationForm"
-                    @assign-role="handleAssignRole"
-                    @detach-role="handleDetachRole"
-                  />
-                </div>
+                <DesktopWindow
+                  v-if="allows('SHOW_TASKS')"
+                  window-id="tasks"
+                  title="Задачи"
+                  :initial-bounds="[0.4, 0, 0.6, 1]"
+                  :active="activeWindow === 'tasks'"
+                  :class="{ 'd-none d-md-flex': mobileTab !== 'tasks' }"
+                  @activate="activeWindow = 'tasks'"
+                >
+                  <div class="h-100 position-relative">
+                    <TaskManager
+                      :tasks="currentTasks"
+                      :tasks-loading="tasksLoading"
+                      :current-user-id="familyStore.profiles[activeFamilyTab]?.id"
+                      :can-create="allows('CREATE_TASK')"
+                      :can-update="allows('UPDATE_TASK')"
+                      :can-delete="allows('DELETE_TASK')"
+                      :show-checked="showChecked"
+                      @change-view="changeTaskView"
+                      @mark-task="handleMarkTask"
+                      @check-task="handleCheckTask"
+                      @edit-task="handleEditTaskPress"
+                      @delete-task="handleDeleteTask"
+                      @refresh="reloadActiveTasks"
+                      @add-task="showAddTaskForm"
+                    />
+                    <EditTaskComponent v-if="showEditTaskComponent" @close="handleCloseTaskForm" @saved="reloadActiveTasks" />
+                  </div>
+                </DesktopWindow>
               </div>
             </div>
           </div>

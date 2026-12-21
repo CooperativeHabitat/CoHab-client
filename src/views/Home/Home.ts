@@ -10,9 +10,8 @@ import EditTaskComponent from "@/views/Home/templates/task/EditTaskComponent.vue
 import type {CreateInvitation} from "@/types/family.ts";
 import CreateInvitationComponent from "@/views/Home/templates/CreateInvitationComponent.vue";
 import FamilyMemberCard from './templates/member/FamilyMemberCard.vue'
-import { Splitpanes, Pane } from 'splitpanes'
+import DesktopWindow from './templates/DesktopWindow.vue'
 import ChatComponent from './templates/ChatComponent.vue'
-import 'splitpanes/dist/splitpanes.css'
 import TaskManager from './templates/task/TaskManager.vue'
 import MembersPanel from './templates/member/MembersPanel.vue'
 import { ValidationError } from '@/error/types/serverErrorResponses.ts'
@@ -20,7 +19,7 @@ import { ProblemDetail } from '@/error/types/serverErrorResponses.ts'
 
 export default {
   name: 'HomeView',
-  components: {CreateInvitationComponent, EditTaskComponent, Header, TaskComponent, FamilyMemberCard, Splitpanes, Pane, ChatComponent, MembersPanel, TaskManager},
+  components: {CreateInvitationComponent, EditTaskComponent, Header, TaskComponent, FamilyMemberCard, DesktopWindow, ChatComponent, MembersPanel, TaskManager},
   setup() {
     const router = useRouter()
     const familyStore = useFamilyStore()
@@ -41,7 +40,9 @@ export default {
     const joiningFamily = ref(false)
     const mobileTab = ref<'tasks' | 'members' | 'chat'>('tasks')
     const sideTab = ref<'chat' | 'members'>('chat')
-    const isMobileView = ref(false)
+    const isMobileView = ref(window.innerWidth < 768)
+    const activeWindow = ref<'communication' | 'tasks'>('tasks')
+    const communicationTab = computed(() => isMobileView.value ? mobileTab.value : sideTab.value)
     const selectedFamilyId = ref('')
 
     const activeFamilyTab = computed(() => familyStore.activeFamilyTab)
@@ -152,12 +153,6 @@ export default {
       } catch (error) {
         console.error(error)
         showError('Ошибка загрузки ролей')
-      }
-    }
-
-    const navigateToFamilySettings = () => {
-      if (activeFamilyTab.value) {
-        router.push(`/home/family/${activeFamilyTab.value}/settings`)
       }
     }
 
@@ -396,7 +391,8 @@ export default {
       familyStore,
       mobileTab,
       sideTab,
-      isMobileView,
+      activeWindow,
+      communicationTab,
       selectedFamilyId,
       formatDate,
       showError,
@@ -418,7 +414,6 @@ export default {
       canRemoveMembers,
       removingMembership,
       handleRemoveMember,
-      navigateToFamilySettings,
       onFamilySelect,
       checkMobileView
     }
