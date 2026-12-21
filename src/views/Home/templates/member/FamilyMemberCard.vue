@@ -18,26 +18,34 @@
       </div>
     </div>
     
-    <div v-if="availableRoles.length" class="dropdown">
-      <button class="btn btn-link text-secondary p-1 text-decoration-none"
+    <div v-if="availableRoles.length || canRemove" class="dropdown flex-shrink-0">
+      <button class="btn btn-link text-secondary d-flex p-1"
               type="button"
               data-bs-toggle="dropdown"
-              aria-expanded="false"
-              style="font-size: 1.5rem; line-height: 1;">
-        ⋮
+              data-bs-config='{"popperConfig":{"strategy":"fixed"}}'
+              :aria-label="'Действия участника: ' + (memberData.member.username || fullName)"
+              aria-expanded="false">
+        <EllipsisVerticalIcon :size="20" aria-hidden="true" />
       </button>
-      <ul class="dropdown-menu dropdown-menu-end" @click.stop>
-        <li class="dropdown-header">Назначить роль</li>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li v-if="availableRoles.length" class="dropdown-header">Назначить роль</li>
         <li v-for="roleRef in availableRoles" :key="roleRef.value.id">
           <button class="dropdown-item d-flex align-items-center justify-content-between" 
                   type="button"
-                  @click="toggleRole(roleRef.value)">
+                  @click.stop="toggleRole(roleRef.value)">
             <div class="d-flex align-items-center gap-2">
               <span class="badge rounded-pill" :class="getRoleBadgeClass(roleRef.value.value)">
                 {{ roleRef.value.name }}
               </span>
             </div>
             <i v-if="isRoleAssigned(roleRef.value)" class="bi bi-check-lg text-success ms-2"></i>
+          </button>
+        </li>
+        <li v-if="canRemove && availableRoles.length"><hr class="dropdown-divider"></li>
+        <li v-if="canRemove">
+          <button type="button" class="dropdown-item small py-2 text-danger" :disabled="removingMembership"
+                  @click="emit('remove-member', memberData)">
+            Исключить
           </button>
         </li>
       </ul>
@@ -47,14 +55,18 @@
 
 <script setup lang="ts">
 import { computed, type Ref } from 'vue'
+import { EllipsisVerticalIcon } from 'lucide-vue-next'
 import type { FamilyMember, Role } from '@/types/family'
 
 const props = defineProps<{
   member: Ref<FamilyMember>
   availableRoles: Ref<Role>[]
+  canRemove: boolean
+  removingMembership: boolean
 }>()
 
 const emit = defineEmits<{
+  'remove-member': [member: FamilyMember]
   'assign-role': [data: { familyId: string; familyMemberId: string; roleName: string }]
   'detach-role': [data: { familyId: string; familyMemberId: string; roleName: string }]
 }>()

@@ -3,7 +3,9 @@ import {type Ref, ref} from 'vue'
 import type {CreateInvitation, Family, FamilyMember, Role, Access, Member, PersonalInfo} from "@/types/family.ts"
 import type {Task} from "@/types/task.ts"
 import type { MessageDto } from '@/types/chat'
-import type { ReactiveSocket } from 'rsocket-types'
+import { apiService } from '@/services/api'
+
+export type TaskView = 'active' | 'checked'
 
 const useFamilyStore = defineStore('family', () => {
     const families = ref<Record<string, Family>>({})
@@ -12,7 +14,9 @@ const useFamilyStore = defineStore('family', () => {
     const familiesLoaded = ref<boolean>(false)
     const members = ref<Record<string, Ref<FamilyMember>[]>>({'add':[]})
     const membersInfo = ref<Record<string, PersonalInfo>>({})
-    const tasks = ref<Record<string, Ref<Task>[]>>({})
+    const tasks = ref<Record<string, Partial<Record<TaskView, Task[]>>>>({})
+    const pending = new Map<string, Promise<void>>()
+    const taskRequests = new Map<string, symbol>()
     const editTask = ref<Task|null>()
     const activeFamilyTab = ref<string>()
     const createInvitation = ref<CreateInvitation>()
@@ -41,7 +45,7 @@ const useFamilyStore = defineStore('family', () => {
         delete profiles.value[familyId]
         delete roles.value[familyId]
         delete members.value[familyId]
-        delete tasks.value[familyId]
+        invalidateTasks(familyId)
         delete familyAccesses.value[familyId]
         delete messages.value[familyId]
         if (activeFamilyTab.value === familyId) {
@@ -52,6 +56,7 @@ const useFamilyStore = defineStore('family', () => {
     }
 
     function reset() {
+        pending.clear()
         for (const id of Object.keys(families.value)) removeFamily(id)
         activeFamilyTab.value = undefined
         familiesLoaded.value = false
@@ -90,8 +95,71 @@ const useFamilyStore = defineStore('family', () => {
         }
     }
 
-    function loadTasks(loadedTasks: Task[], familyId: string) {
-        tasks.value[familyId] = loadedTasks.map(task => ref(task))
+    function invalidateTasks(familyId: string) {
+        delete tasks.value[familyId]
+        taskRequests.delete(familyId + ':active')
+        taskRequests.delete(familyId + ':checked')
+        pending.delete('tasks:' + familyId + ':active')
+        pending.delete('tasks:' + familyId + ':checked')
+    }
+
+    function fetchOnce(key: string, fetch: () => Promise<void>): Promise<void> {
+        const existing = pending.get(key)
+        if (existing) return existing
+        const request = fetch().finally(() => {
+            if (pending.get(key) === request) pending.delete(key)
+        })
+        pending.set(key, request)
+        return request
+    }
+
+    async function fetchFamilyAccesses(familyId: string, force = false) {
+        if (!force && familyAccesses.value[familyId] !== undefined) return
+        await fetchOnce('accesses:' + familyId, async () => {
+            const { body } = await apiService.get<Access[]>(`family/${familyId}/accesses`)
+            if (families.value[familyId]) familyAccesses.value[familyId] = body
+        })
+    }
+
+    async function fetchMembers(familyId: string, force = false) {
+        if (!can(familyId, 'SHOW_MEMBERS') || (!force && members.value[familyId] !== undefined)) return
+        await fetchOnce('members:' + familyId, async () => {
+            const { body } = await apiService.get<FamilyMember[]>(`family/${familyId}/members`)
+            if (!families.value[familyId]) return
+            loadMembers(body)
+            if (!body.length) members.value[familyId] = []
+            const membership = profiles.value[familyId]
+            if (membership && body[0]) {
+                families.value[familyId] = body[0].family
+                membership.family = body[0].family
+            }
+        })
+    }
+
+    async function fetchRoles(familyId: string, force = false) {
+        if (!can(familyId, 'SHOW_ROLES') || (!force && roles.value[familyId] !== undefined)) return
+        await fetchOnce('roles:' + familyId, async () => {
+            const { body } = await apiService.get<Role[]>(`role/${familyId}`)
+            if (families.value[familyId]) loadRoles(familyId, body)
+        })
+    }
+
+    async function fetchTasks(familyId: string, view: TaskView, force = false) {
+        if (!can(familyId, 'SHOW_TASKS') || (!force && tasks.value[familyId]?.[view] !== undefined)) return
+        const key = familyId + ':' + view
+        await fetchOnce('tasks:' + key, async () => {
+            const request = Symbol()
+            taskRequests.set(key, request)
+            const endpoint = view === 'checked' ? `task/${familyId}?checked=true` : `task/${familyId}/active`
+            try {
+                const { body } = await apiService.get<Task[]>(endpoint)
+                if (taskRequests.get(key) === request && families.value[familyId]) {
+                    (tasks.value[familyId] ??= {})[view] = body
+                }
+            } finally {
+                if (taskRequests.get(key) === request) taskRequests.delete(key)
+            }
+        })
     }
 
     function loadFamilies(familyMembers: FamilyMember[]) {
@@ -177,7 +245,11 @@ const useFamilyStore = defineStore('family', () => {
         accesses,
         loadFamilies,
         addFamily,
-        loadTasks,
+        fetchFamilyAccesses,
+        fetchMembers,
+        fetchRoles,
+        fetchTasks,
+        invalidateTasks,
         updateMemberProfile,
         familyAccesses,
         can,

@@ -1,6 +1,6 @@
 <template>
   <main class="flex-grow-1 overflow-auto p-3 p-md-4">
-    <div class="card shadow-sm mx-auto" style="max-width: 36rem">
+    <div class="card window-shell shadow-sm mx-auto" style="max-width: 36rem">
       <div class="card-header d-flex align-items-center gap-3">
         <RouterLink :to="{ name: 'Home' }" class="btn btn-outline-secondary btn-sm">← Назад</RouterLink>
         <h1 class="h5 mb-0">Профиль</h1>

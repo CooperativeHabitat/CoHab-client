@@ -1,13 +1,13 @@
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ProblemDetail, ValidationError } from '@/error/types/serverErrorResponses'
 import ValidationErrorComponent from '@/error/templates/ValidationErrorComponent.vue'
 import { authService } from '@/services/authService'
-import { configuredGoogleClientId, prepareGooglePopup } from '@/services/googlePopup'
+import GoogleSignIn from '@/views/auth/GoogleSignIn.vue'
 
 export default {
   name: 'LoginView',
-  components: { ValidationErrorComponent },
+  components: { GoogleSignIn, ValidationErrorComponent },
   setup() {
     const router = useRouter()
     const username = ref('')
@@ -15,16 +15,16 @@ export default {
     const loading = ref(false)
     const error = ref('')
     const validationError = ref<ValidationError | null>(null)
-    const googleClientId = configuredGoogleClientId()
-    const googlePreparing = ref(false)
-    const googleReady = ref(false)
-    const googleError = ref('')
-    let googlePopup: Awaited<ReturnType<typeof prepareGooglePopup>> | undefined
+    const googleBusy = ref(false)
+
+    function clearErrors() {
+      error.value = ''
+      validationError.value = null
+    }
 
     const completeLogin = async (signIn: () => Promise<void>) => {
       loading.value = true
-      error.value = ''
-      validationError.value = null
+      clearErrors()
       try {
         await signIn()
         await router.replace({ name: 'Home' })
@@ -39,45 +39,8 @@ export default {
       }
     }
 
-    const prepareGoogleLogin = async () => {
-      if (!googleClientId || googlePreparing.value || googleReady.value) return
-      googlePreparing.value = true
-      googleError.value = ''
-      try {
-        googlePopup = await prepareGooglePopup(
-          googleClientId,
-          (code) => void completeLogin(() => authService.google(code)),
-          (message) => {
-            googleError.value = message ?? ''
-            loading.value = false
-          },
-        )
-        googleReady.value = true
-      } catch (failure) {
-        googleError.value = failure instanceof Error ? failure.message : 'Вход через Google недоступен'
-      } finally {
-        googlePreparing.value = false
-      }
-    }
-
-    onMounted(prepareGoogleLogin)
-
-    const handleGoogleLogin = () => {
-      if (!googlePopup || loading.value) return
-      loading.value = true
-      error.value = ''
-      googleError.value = ''
-      validationError.value = null
-      try {
-        googlePopup.requestCode()
-      } catch {
-        googleError.value = 'Не удалось открыть окно входа через Google'
-        loading.value = false
-      }
-    }
-
     const handleLogin = () => {
-      if (!loading.value) return completeLogin(() => authService.login({
+      if (!loading.value && !googleBusy.value) return completeLogin(() => authService.login({
         username: username.value,
         password: password.value,
       }))
@@ -85,8 +48,7 @@ export default {
 
     return {
       username, password, loading, error, validationError,
-      googleClientId, googlePreparing, googleReady, googleError,
-      handleLogin, handleGoogleLogin, prepareGoogleLogin,
+      googleBusy, handleLogin, clearErrors,
     }
   },
 }

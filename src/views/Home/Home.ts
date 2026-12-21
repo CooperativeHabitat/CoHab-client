@@ -2,7 +2,7 @@ import {computed, onMounted, onUnmounted, type Ref, ref, watch} from 'vue'
 import {useRouter} from 'vue-router'
 import {apiService} from '@/services/api'
 import Header from "@/views/header/Header.vue"
-import type {Family, FamilyMember, Role, Access} from "@/types/family.ts"
+import type {Family, FamilyMember} from "@/types/family.ts"
 import useFamilyStore from "@/stores/familyStore.ts"
 import type {Task} from "@/types/task.ts";
 import TaskComponent from "@/views/Home/templates/task/TaskComponent.vue";
@@ -11,15 +11,24 @@ import type {CreateInvitation} from "@/types/family.ts";
 import CreateInvitationComponent from "@/views/Home/templates/CreateInvitationComponent.vue";
 import FamilyMemberCard from './templates/member/FamilyMemberCard.vue'
 import DesktopWindow from './templates/DesktopWindow.vue'
+import MobileWorkspaceTabs from './templates/MobileWorkspaceTabs.vue'
 import ChatComponent from './templates/ChatComponent.vue'
 import TaskManager from './templates/task/TaskManager.vue'
 import MembersPanel from './templates/member/MembersPanel.vue'
 import { ValidationError } from '@/error/types/serverErrorResponses.ts'
 import { ProblemDetail } from '@/error/types/serverErrorResponses.ts'
 
+const mobileSections = [
+  { id: 'chat', label: 'Чат', permission: 'SHOW_CHAT' },
+  { id: 'members', label: 'Участники', permission: 'SHOW_MEMBERS' },
+  { id: 'tasks', label: 'Задачи', permission: 'SHOW_TASKS' },
+] as const
+
+export type MobileTab = (typeof mobileSections)[number]['id']
+
 export default {
   name: 'HomeView',
-  components: {CreateInvitationComponent, EditTaskComponent, Header, TaskComponent, FamilyMemberCard, DesktopWindow, ChatComponent, MembersPanel, TaskManager},
+  components: {CreateInvitationComponent, EditTaskComponent, Header, TaskComponent, FamilyMemberCard, DesktopWindow, ChatComponent, MembersPanel, TaskManager, MobileWorkspaceTabs},
   setup() {
     const router = useRouter()
     const familyStore = useFamilyStore()
@@ -38,12 +47,10 @@ export default {
     const joinFamilyCode = ref('')
     const creatingFamily = ref(false)
     const joiningFamily = ref(false)
-    const mobileTab = ref<'tasks' | 'members' | 'chat'>('tasks')
+    const preferredMobileTab = ref<MobileTab>('tasks')
     const sideTab = ref<'chat' | 'members'>('chat')
     const isMobileView = ref(window.innerWidth < 768)
     const activeWindow = ref<'communication' | 'tasks'>('tasks')
-    const communicationTab = computed(() => isMobileView.value ? mobileTab.value : sideTab.value)
-    const selectedFamilyId = ref('')
 
     const activeFamilyTab = computed(() => familyStore.activeFamilyTab)
 
@@ -52,9 +59,36 @@ export default {
       return tab ? familyStore.members[tab] || [] : []
     })
 
+    const taskView = computed(() => showChecked.value ? 'checked' as const : 'active' as const)
+    const currentMembershipId = computed(() => {
+      const id = activeFamilyTab.value
+      return id ? familyStore.profiles[id]?.id : undefined
+    })
+    const assigneeFilter = ref('')
+    const filterKey = computed(() => currentMembershipId.value
+      ? 'cohab-task-assignee:' + currentMembershipId.value
+      : undefined)
+
+    watch(filterKey, (key) => {
+      assigneeFilter.value = key ? localStorage.getItem(key) ?? '' : ''
+    }, { immediate: true })
+
+    const changeAssigneeFilter = (assignee: string) => {
+      assigneeFilter.value = assignee
+      if (filterKey.value) localStorage.setItem(filterKey.value, assignee)
+    }
+
+    watch([familyMembers, assigneeFilter], ([members, selected]) => {
+      const id = activeFamilyTab.value
+      if (id && familyStore.members[id] && selected && selected !== 'me'
+        && !members.some(entry => entry.value.id === selected)) changeAssigneeFilter('')
+    })
+
     const currentTasks = computed(() => {
-      const tab = activeFamilyTab.value
-      return tab ? familyStore.tasks[tab] || [] : []
+      const familyId = activeFamilyTab.value
+      const tasks = familyId ? familyStore.tasks[familyId]?.[taskView.value] ?? [] : []
+      const assignee = assigneeFilter.value === 'me' ? currentMembershipId.value : assigneeFilter.value
+      return assignee ? tasks.filter(task => task.issuedTo.id === assignee) : tasks
     })
 
     const families = computed(() => familyStore.families)
@@ -71,11 +105,6 @@ export default {
 
     const checkMobileView = () => {
       isMobileView.value = window.innerWidth < 768
-    }
-
-    const onFamilySelect = (event: Event) => {
-      const select = event.target as HTMLSelectElement
-      familyStore.activeFamilyTab = select.value || undefined
     }
 
     const loadFamilies = async (): Promise<void> => {
@@ -97,19 +126,27 @@ export default {
     const allows = (permission: string) =>
       !!activeFamilyTab.value && familyStore.can(activeFamilyTab.value, permission)
 
-    const loadFamilyAccesses = async (familyId: string) => {
-      const access = await apiService.get<Access[]>(`family/${familyId}/accesses`)
-      if (familyStore.families[familyId]) familyStore.familyAccesses[familyId] = access.body
-    }
+    const visibleMobileSections = computed(() => mobileSections.filter(({ permission }) => allows(permission)))
+    const mobileTab = computed({
+      get() {
+        const preferred = preferredMobileTab.value
+        return visibleMobileSections.value.some(({ id }) => id === preferred)
+          ? preferred
+          : visibleMobileSections.value[0]?.id ?? preferred
+      },
+      set(tab: MobileTab) {
+        preferredMobileTab.value = tab
+      },
+    })
+    const communicationTab = computed(() => isMobileView.value ? mobileTab.value : sideTab.value)
 
-    const loadTasks = async (familyId: string): Promise<void> => {
+    const loadTasks = async (familyId: string, force = false): Promise<void> => {
       if (!familyId || familyId !== activeFamilyTab.value || !allows('SHOW_TASKS')) return
+      const view = taskView.value
       const request = ++taskRequest
-      tasksLoading.value = true
+      tasksLoading.value = force || familyStore.tasks[familyId]?.[view] === undefined
       try {
-        const path = showChecked.value ? `task/${familyId}?checked=true` : `task/${familyId}/active`
-        const { body } = await apiService.get<Task[]>(path)
-        if (request === taskRequest && familyId === activeFamilyTab.value) familyStore.loadTasks(body, familyId)
+        await familyStore.fetchTasks(familyId, view, force)
       } catch (error) {
         if (request === taskRequest) showError(error instanceof Error ? error.message : 'Ошибка загрузки задач')
       } finally {
@@ -124,35 +161,24 @@ export default {
     }
 
     const reloadActiveTasks = () => {
-      if (activeFamilyTab.value) return loadTasks(activeFamilyTab.value)
+      if (activeFamilyTab.value) return loadTasks(activeFamilyTab.value, true)
     }
 
-    const loadMembers = async (familyId: string, force: boolean): Promise<void> => {
-      if (!familyId || !familyStore.can(familyId, 'SHOW_MEMBERS')) return
+    const tasksChanged = async (familyId: string) => {
+      familyStore.invalidateTasks(familyId)
+      await loadTasks(familyId)
+    }
+
+    const loadMembers = async (familyId: string, force = false) => {
+      if (!familyStore.can(familyId, 'SHOW_MEMBERS')) return
+      if (!force && familyStore.members[familyId] !== undefined) return
       familyMembersLoading.value = true
       try {
-        if (!familyStore.members[familyId] || familyStore.members[familyId].length === 0 || force) {
-          const members: FamilyMember[] = (await apiService.get('family/' + familyId + '/members')).body || []
-          familyStore.loadMembers(members)
-        }
+        await familyStore.fetchMembers(familyId, force)
       } catch (error) {
-        console.error(error)
-        showError('Ошибка загрузки членов семьи')
+        showError(error instanceof Error ? error.message : 'Ошибка загрузки участников')
       } finally {
         familyMembersLoading.value = false
-      }
-    }
-
-    const loadRoles = async (familyId: string, force: boolean): Promise<void> => {
-      if (!familyId || !familyStore.can(familyId, 'SHOW_ROLES')) return
-      try {
-        if(!familyStore.roles[familyId] || familyStore.roles[familyId].length === 0 || force) {
-          const roles: Role[] = (await apiService.get('role/' + familyId)).body || []
-          familyStore.loadRoles(familyId, roles)
-        } 
-      } catch (error) {
-        console.error(error)
-        showError('Ошибка загрузки ролей')
       }
     }
 
@@ -176,9 +202,11 @@ export default {
     }
 
     const handleMarkTask = async (task: Ref<Task>, newMarked: boolean): Promise<void> => {
+      const familyId = activeFamilyTab.value
+      if (!familyId) return
       try {
         await apiService.post(`task/mark-check`, {taskId: task.value.id, taskMarked: newMarked})
-        await reloadActiveTasks()
+        await tasksChanged(familyId)
       } catch (error: any) {
         console.error(error)
         showError(error.message || 'Ошибка отметки задачи')
@@ -186,9 +214,11 @@ export default {
     }
 
     const handleCheckTask = async (task: Ref<Task>, newChecked: boolean): Promise<void> => {
+      const familyId = activeFamilyTab.value
+      if (!familyId) return
       try {
         await apiService.post(`task/mark-check`, {taskId: task.value.id, taskChecked: newChecked})
-        await reloadActiveTasks()
+        await tasksChanged(familyId)
       } catch (error: any) {
         console.error(error)
         showError(error.message || 'Ошибка проверки задачи')
@@ -201,9 +231,11 @@ export default {
     }
 
     const handleDeleteTask = async (task: Ref<Task>): Promise<void> => {
+      const familyId = activeFamilyTab.value
+      if (!familyId || !window.confirm(`Удалить задачу «${task.value.taskName}»?`)) return
       try {
-        await apiService.delete(`task`, {taskId: task.value.id, familyId: activeFamilyTab.value})
-        await reloadActiveTasks()
+        await apiService.delete(`task`, {taskId: task.value.id, familyId})
+        await tasksChanged(familyId)
       } catch (error: any) {
         console.error(error)
         showError(error.message || 'Ошибка удаления задачи')
@@ -262,7 +294,7 @@ export default {
             memberRef.value = updatedMember
           }
         }
-        await Promise.all([loadRoles(data.familyId, true), loadFamilyAccesses(data.familyId)])
+        await Promise.all([familyStore.fetchRoles(data.familyId, true), familyStore.fetchFamilyAccesses(data.familyId, true)])
       } catch (error) {
         console.error(error)
         showError(error instanceof Error ? error.message : 'Ошибка назначения роли')
@@ -292,7 +324,7 @@ export default {
         familyStore.loadMembers(remainingMembers)
         const currentFamily = familyStore.families[family.id]
         if (currentFamily) currentFamily.memberCount = remainingMembers.length
-        await Promise.all([loadMembers(family.id, true), loadRoles(family.id, true), loadTasks(family.id)])
+        await Promise.all([loadMembers(family.id, true), familyStore.fetchRoles(family.id, true), tasksChanged(family.id)])
       } catch (error) {
         showError(error instanceof Error ? error.message : 'Не удалось исключить участника')
       } finally {
@@ -316,7 +348,7 @@ export default {
             memberRef.value = updatedMember
           }
         }
-        await Promise.all([loadRoles(data.familyId, true), loadFamilyAccesses(data.familyId)])
+        await Promise.all([familyStore.fetchRoles(data.familyId, true), familyStore.fetchFamilyAccesses(data.familyId, true)])
       } catch (error) {
         console.error(error)
         showError(error instanceof Error ? error.message : 'Ошибка снятия роли')
@@ -324,23 +356,11 @@ export default {
     }
 
 
-    watch(selectedFamilyId, (newValue) => {
-      familyStore.activeFamilyTab = newValue || undefined
-    })
-
-
-    watch(() => familyStore.activeFamilyTab, (newValue) => {
-      if (selectedFamilyId.value !== (newValue || '')) {
-        selectedFamilyId.value = newValue || ''
-      }
-    })
-
-
     const loadFamily = async (familyId: string) => {
       try {
-        await loadFamilyAccesses(familyId)
+        await familyStore.fetchFamilyAccesses(familyId)
         if (familyId !== activeFamilyTab.value) return
-        await Promise.all([loadMembers(familyId, true), loadTasks(familyId), loadRoles(familyId, true)])
+        await Promise.all([loadMembers(familyId), loadTasks(familyId), familyStore.fetchRoles(familyId)])
       } catch (error) {
         if (familyId === activeFamilyTab.value) showError(error instanceof Error ? error.message : 'Ошибка загрузки семьи')
       }
@@ -350,7 +370,8 @@ export default {
       taskRequest++
       tasksLoading.value = false
       showChecked.value = false
-      mobileTab.value = 'tasks'
+      handleCloseTaskForm()
+      preferredMobileTab.value = 'tasks'
       if (newTab) void loadFamily(newTab)
     })
 
@@ -359,7 +380,6 @@ export default {
       window.addEventListener('resize', checkMobileView)
 
       if (activeFamilyTab.value) await loadFamily(activeFamilyTab.value)
-      else if (familyStore.familiesLoaded) familyStore.activeFamilyTab = Object.keys(families.value)[0]
       else await loadFamilies()
     })
 
@@ -387,13 +407,16 @@ export default {
       activeFamilyTab,
       familyMembers,
       currentTasks,
+      assigneeFilter,
+      changeAssigneeFilter,
+      tasksChanged,
       families,
       familyStore,
       mobileTab,
+      visibleMobileSections,
       sideTab,
       activeWindow,
       communicationTab,
-      selectedFamilyId,
       formatDate,
       showError,
       loadTasks,
@@ -414,7 +437,6 @@ export default {
       canRemoveMembers,
       removingMembership,
       handleRemoveMember,
-      onFamilySelect,
       checkMobileView
     }
   }
