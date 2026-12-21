@@ -1,5 +1,5 @@
 <template>
-  <div class="card h-100 d-flex flex-column overflow-hidden">
+  <div class="card window-panel h-100 d-flex flex-column overflow-hidden">
     <div v-if="tasksLoading" class="d-flex justify-content-center align-items-center flex-grow-1">
       <div class="spinner-border text-primary" role="status">
         <span class="visually-hidden">Загрузка задач...</span>
@@ -7,23 +7,32 @@
     </div>
 
     <template v-else>
-      <div class="card-header bg-body-tertiary border-bottom d-flex justify-content-between align-items-center py-2 flex-shrink-0">
-        <div class="d-flex align-items-center gap-2">
-          <i class="bi bi-list-check text-primary"></i>
-          <div class="btn-group btn-group-sm" aria-label="Список задач">
-            <button type="button" class="btn btn-outline-secondary" :aria-pressed="!showChecked"
-                    :class="{ active: !showChecked }" @click="$emit('change-view', false)">Актуальные</button>
-            <button type="button" class="btn btn-outline-secondary" :aria-pressed="showChecked"
-                    :class="{ active: showChecked }" @click="$emit('change-view', true)">Проверенные</button>
-          </div>
-          <span class="badge bg-primary">{{ tasks.length }}</span>
+      <div class="card-header task-toolbar bg-body-tertiary border-bottom py-2 flex-shrink-0">
+        <div class="task-views window-switcher" role="group" aria-label="Список задач">
+          <button type="button" class="btn btn-sm window-tab" :aria-pressed="!showChecked"
+                  @click="$emit('change-view', false)">Актуальные</button>
+          <button type="button" class="btn btn-sm window-tab" :aria-pressed="showChecked"
+                  @click="$emit('change-view', true)">Проверенные</button>
         </div>
-        <div class="d-flex gap-1">
-          <button @click="$emit('refresh')" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Обновить">
-            <i class="bi bi-arrow-clockwise"></i>
+        <div class="task-filters d-flex align-items-center gap-2">
+          <select class="form-select form-select-sm task-assignee" aria-label="Исполнитель задачи"
+                  :value="assigneeFilter" @change="$emit('change-assignee', ($event.target as HTMLSelectElement).value)">
+            <option value="">Все</option>
+            <option v-if="currentUserId" value="me">Мне</option>
+            <option v-for="member in otherAssignees" :key="member.id" :value="member.id">
+              {{ fullName(member) }}
+            </option>
+          </select>
+          <span class="badge rounded-pill bg-primary">{{ tasks.length }}</span>
+        </div>
+        <div class="task-actions d-flex gap-1">
+          <button type="button" class="btn btn-sm btn-outline-secondary task-action"
+                  aria-label="Обновить задачи" title="Обновить" @click="$emit('refresh')">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
           </button>
-          <button v-if="canCreate && !showChecked" @click="$emit('add-task')" class="btn btn-sm btn-primary py-0 px-2" title="Создать задачу">
-            <i class="bi bi-plus-lg"></i>
+          <button v-if="canCreate && !showChecked" type="button" class="btn btn-sm btn-primary task-action"
+                  aria-label="Создать задачу" title="Создать задачу" @click="$emit('add-task')">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -59,11 +68,14 @@
 
 <script setup lang="ts">
 import { computed, ref, type Ref } from 'vue'
+import type { FamilyMember } from '@/types/family'
 import type { Task } from '@/types/task'
 import TaskComponent from './TaskComponent.vue'
 
 const props = defineProps<{
   tasks: Task[]
+  members: Ref<FamilyMember>[]
+  assigneeFilter: string
   tasksLoading: boolean
   currentUserId?: string
   showChecked: boolean
@@ -79,8 +91,81 @@ defineEmits<{
   'delete-task': [task: Ref<Task>]
   'refresh': []
   'change-view': [checked: boolean]
+  'change-assignee': [membershipId: string]
   'add-task': []
 }>()
 
+const otherAssignees = computed(() => props.members.map(entry => entry.value)
+  .filter(member => member.id !== props.currentUserId))
+
+function fullName({ member }: FamilyMember) {
+  return [member.personalInfo?.firstname, member.personalInfo?.lastname].filter(Boolean).join(' ') || member.username
+}
+
 const taskRefs = computed(() => props.tasks.map(task => ref(task)))
 </script>
+
+<style scoped>
+.task-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.task-filters {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.task-assignee {
+  width: auto;
+  min-width: 0;
+}
+
+.task-actions {
+  margin-inline-start: auto;
+}
+
+.task-action {
+  display: grid;
+  place-items: center;
+  padding: 0 .5rem;
+}
+
+@media (max-width: 767.98px) {
+  .task-toolbar {
+    display: grid;
+    grid-template: "views views" "filters actions" / minmax(0, 1fr) auto;
+    gap: .375rem;
+    padding-inline: .5rem;
+  }
+
+  .task-views {
+    grid-area: views;
+  }
+
+  .task-views .window-tab {
+    flex: 1;
+    padding-inline: .4rem;
+    font-size: .8125rem;
+  }
+
+  .task-filters {
+    grid-area: filters;
+  }
+
+  .task-assignee {
+    flex: 1;
+  }
+
+  .task-actions {
+    grid-area: actions;
+  }
+
+  .task-action {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+</style>

@@ -56,8 +56,8 @@
                 />
                 <span
                   v-else
-                  class="d-flex align-items-center justify-content-center w-100 h-100"
-                  style="background: #10192a; font-size: 0.65rem; color: #7d8e9e;"
+                  class="d-flex align-items-center justify-content-center w-100 h-100 bg-body-secondary text-body-secondary"
+                  style="font-size: 0.65rem;"
                 >Станд.</span>
               </button>
             </div>

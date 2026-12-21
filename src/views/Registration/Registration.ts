@@ -3,12 +3,12 @@ import {useRouter} from 'vue-router';
 import {authService} from '@/services/authService';
 import {ProblemDetail, ValidationError} from "@/error/types/serverErrorResponses";
 import ValidationErrorComponent from "@/error/templates/ValidationErrorComponent.vue";
-import Header from "@/views/header/Header.vue";
+import GoogleSignIn from "@/views/auth/GoogleSignIn.vue";
 import AuthErrorComponent from "@/error/templates/AuthErrorComponent.vue";
 
 export default {
     name: 'Registration',
-    components: {AuthErrorComponent, Header, ValidationErrorComponent},
+    components: {AuthErrorComponent, GoogleSignIn, ValidationErrorComponent},
     setup: function () {
         const router = useRouter();
         const username = ref<string>('');
@@ -17,6 +17,7 @@ export default {
         const lastname = ref<string>('');
         const birthDate = ref<string>('');
         const loading = ref<boolean>(false);
+        const googleBusy = ref(false);
         const errorState= ref<{ validationError?: ValidationError | null }> ({
             validationError: null,
         });
@@ -27,7 +28,7 @@ export default {
         })
 
         const handleRegistration = async (): Promise<void> => {
-            if (loading.value) return;
+            if (loading.value || googleBusy.value) return;
             loading.value = true;
             errorState.value.validationError = null;
 
@@ -58,6 +59,7 @@ export default {
             lastname,
             birthDate,
             loading,
+            googleBusy,
             errorState,
             hasErrors,
             handleRegistration,

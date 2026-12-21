@@ -2,7 +2,7 @@
   <div class="d-flex flex-column overflow-hidden">
 
     <main class="flex-grow-1 d-flex flex-column p-4 overflow-hidden">
-      <div class="card shadow-sm flex-grow-1 d-flex flex-column overflow-hidden">
+      <div class="card window-shell shadow-sm flex-grow-1 d-flex flex-column overflow-hidden">
         <div class="card-header bg-body-tertiary border-bottom">
           <div class="d-flex align-items-center gap-2">
             <button @click="$router.push('/')" class="btn btn-outline-secondary btn-sm">
@@ -32,7 +32,7 @@
             </li>
           </ul>
 
-          <div v-if="activeTab === 'general'" class="card">
+          <div v-if="activeTab === 'general'" class="card window-panel">
             <div class="card-body">
               <ValidationErrorComponent v-if="error" :error="error" class="mb-3" />
               <div class="d-flex gap-3 align-items-end">
@@ -47,7 +47,7 @@
             </div>
           </div>
 
-          <div v-if="activeTab === 'roles' && canShowRoles" class="card">
+          <div v-if="activeTab === 'roles' && canShowRoles" class="card window-panel">
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <p class="text-muted mb-0">Управление ролями участников</p>
@@ -57,7 +57,7 @@
               </div>
 
               <div v-if="showCreateRoleForm">
-                <div class="card mb-3 border-primary">
+                <div class="card window-panel mb-3 border-primary">
                   <div class="card-body">
                     <h5 class="card-title">{{ editingRole ? 'Изменение роли' : 'Новая роль' }}</h5>
                     <div class="mb-3">
@@ -131,7 +131,7 @@
             </div>
           </div>
 
-          <div v-if="activeTab === 'danger'" class="card border-danger">
+          <div v-if="activeTab === 'danger'" class="card window-panel border-danger">
             <div class="card-body">
               <h5 class="text-danger">Опасная зона</h5>
               <p>{{ isOwner ? 'При выходе владельца семья будет удалена вместе с задачами, ролями и приглашением.' : 'Семья исчезнет из вашего списка.' }}</p>
@@ -342,10 +342,9 @@ const loadFamilyContent = async () => {
   }
   familyStore.activeFamilyTab = id
   try {
-    const { body } = await apiService.get<Access[]>(`family/${id}/accesses`)
+    await familyStore.fetchFamilyAccesses(id)
     if (id !== familyId.value) return
-    familyStore.familyAccesses[id] = body
-    await Promise.all([loadAccesses(), loadRoles(true)])
+    await Promise.all([loadAccesses(), familyStore.fetchRoles(id)])
   } catch (error) {
     showError(error, 'Не удалось загрузить настройки семьи')
   }

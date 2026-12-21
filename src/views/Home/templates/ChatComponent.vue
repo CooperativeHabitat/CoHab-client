@@ -1,5 +1,5 @@
 <template>
-  <div class="card h-100 d-flex flex-column overflow-hidden position-relative">
+  <div class="card window-panel h-100 d-flex flex-column overflow-hidden position-relative">
     <div class="flex-grow-1 overflow-hidden position-relative">
       <div
         class="card-body h-100 overflow-auto p-3 chat-scroll"
@@ -31,7 +31,7 @@
           :class="isLastOfGroup(message, index) ? 'mb-2' : 'mb-1'"
         >
           <div v-if="showDaySeparator(message, index)" class="d-flex justify-content-center my-3">
-            <span class="badge border-0 fw-normal small" style="background: #1c2733; color: #7d8e9e;">{{ dayLabel(message.sentAt) }}</span>
+            <span class="badge chat-day fw-normal small">{{ dayLabel(message.sentAt) }}</span>
           </div>
 
           <div
@@ -66,16 +66,16 @@
                   <div
                     v-if="replyTarget(message)"
                     class="rounded-3 px-2 py-1 mb-1"
-                    style="background: rgba(0,0,0,0.25); border-left: 3px solid #6ab3f3; cursor: pointer; font-size: 0.8rem; max-width: 100%;"
+                    style="background: var(--chat-reply-bg); border-left: 3px solid var(--chat-accent); cursor: pointer; font-size: 0.8rem; max-width: 100%;"
                     :title="replyTarget(message)!.content"
                     @click="scrollToMessage(message.replyToId!)"
                   >
-                    <div class="fw-bold" style="color: #6ab3f3;">{{ getMemberName(replyTarget(message)!.memberId) }}</div>
+                    <div class="fw-bold" style="color: var(--chat-accent);">{{ getMemberName(replyTarget(message)!.memberId) }}</div>
                     <div class="text-truncate">{{ parseSmileys(replyTarget(message)!.content) }}</div>
                   </div>
 
                   <div v-if="!isCurrentUser(message.memberId) && isFirstOfGroup(message, index)" class="d-flex align-items-center gap-1 mb-1">
-                    <small class="fw-bold" style="color: #6ab3f3;">{{ getMemberName(message.memberId) }}</small>
+                    <small class="fw-bold" style="color: var(--chat-accent);">{{ getMemberName(message.memberId) }}</small>
                   </div>
 
                   <div v-if="editingMessageId === message.messageId" class="mb-1">
@@ -92,8 +92,7 @@
                   <p v-else class="mb-0" style="word-break: break-word;">
                     {{ parseSmileys(message.content) }}
                     <span
-                      class="float-end d-inline-block ms-2"
-                      :class="isCurrentUser(message.memberId) ? 'text-white-50' : 'text-muted'"
+                      class="float-end d-inline-block ms-2 text-body-secondary"
                       style="font-size: 0.7rem; margin-top: 0.8rem;"
                       :title="formatFullDate(message.sentAt)"
                     >{{ formatDate(message.sentAt) }}<span v-if="isEdited(message)"> (изм.)</span></span>
@@ -110,11 +109,11 @@
                   v-for="group in groupedReactions(message)"
                   :key="group.emoji"
                   class="badge rounded-pill border-0 d-flex align-items-center gap-1"
-                  style="background: #1c2733;"
+                  style="background: var(--bs-secondary-bg);"
                   :title="group.members.join(', ')"
                 >
                   <img :src="twemojiUrl(group.emoji)" class="twemoji-emoji" alt="" />
-                  <small v-if="group.count > 1" style="color: #7d8e9e;">{{ group.count }}</small>
+                  <small v-if="group.count > 1" style="color: var(--bs-secondary-color);">{{ group.count }}</small>
                 </span>
 
                 <small
@@ -131,7 +130,7 @@
               <div
                 v-if="isCurrentUser(message.memberId) && readInfoId === message.messageId"
                 class="p-2 small rounded-3 mt-1"
-                style="background: #17212b; max-width: 100%;"
+                style="background: var(--bs-tertiary-bg); max-width: 100%;"
               >
                 <div v-if="readersOf(message).length === 0" class="text-muted">Ещё никто не прочитал</div>
                 <div v-for="reader in readersOf(message)" :key="reader.memberId" class="text-muted">
@@ -154,7 +153,7 @@
       </button>
     </div>
 
-    <div v-if="typingIds.length" class="px-3 py-2 border-top d-flex align-items-center gap-3 flex-wrap" style="background: #17212b;">
+    <div v-if="typingIds.length" class="px-3 py-2 border-top d-flex align-items-center gap-3 flex-wrap" style="background: var(--bs-tertiary-bg);">
       <div v-for="memberId in typingIds" :key="memberId" class="d-flex align-items-center gap-2">
         <div
           class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
@@ -168,23 +167,23 @@
       </div>
     </div>
 
-    <div v-if="replyTo" class="d-flex align-items-center gap-2 px-3 py-2 border-top" style="background: #17212b;">
+    <div v-if="replyTo" class="d-flex align-items-center gap-2 px-3 py-2 border-top" style="background: var(--bs-tertiary-bg);">
       <i class="bi bi-reply text-primary"></i>
-      <div class="flex-grow-1 min-w-0" style="border-left: 3px solid #6ab3f3; padding-left: 0.5rem;">
-        <div class="small fw-bold" style="color: #6ab3f3;">{{ getMemberName(replyTo.memberId) }}</div>
+      <div class="flex-grow-1 min-w-0" style="border-left: 3px solid var(--chat-accent); padding-left: 0.5rem;">
+        <div class="small fw-bold" style="color: var(--chat-accent);">{{ getMemberName(replyTo.memberId) }}</div>
         <div class="small text-muted text-truncate">{{ parseSmileys(replyTo.content) }}</div>
       </div>
-      <button type="button" class="btn-close btn-close-white" @click="replyTo = null"></button>
+      <button type="button" class="btn-close" aria-label="Отменить ответ" @click="replyTo = null"></button>
     </div>
 
-    <div class="card-footer border-top" style="background: #17212b;">
+    <div class="card-footer border-top" style="background: var(--bs-tertiary-bg);">
       <div class="input-group">
         <input
           ref="messageInput"
           v-model="newMessage"
           type="text"
           class="form-control border-0"
-          style="background: #232e3c;"
+          style="background: var(--bs-secondary-bg);"
           placeholder="Введите сообщение..."
           @keyup.enter="sendMessage"
           @input="onInputTyping"
@@ -207,7 +206,7 @@
       <div
         v-if="menuMessage"
         class="card shadow-lg rounded-3 p-2"
-        style="position: fixed; z-index: 1050; width: min(260px, calc(100vw - 24px)); background: #17212b;"
+        style="position: fixed; z-index: 1050; width: min(260px, calc(100vw - 24px)); background: var(--bs-tertiary-bg);"
         :style="{ top: menuY + 'px', left: menuX + 'px' }"
       >
         <div class="d-flex flex-wrap gap-1 mb-1">
@@ -220,7 +219,7 @@
           ><img :src="twemojiUrl(emoji)" class="twemoji-emoji" alt="" /></button>
         </div>
         <template v-if="menuMessage">
-          <hr class="my-1" style="border-color: #2f3d4d;">
+          <hr class="my-1" style="border-color: var(--bs-border-color);">
           <button class="dropdown-item rounded-2 small d-flex align-items-center gap-2" @click="startReply(menuMessage); closeMessageMenu()">
             <i class="bi bi-reply"></i> Ответить
           </button>

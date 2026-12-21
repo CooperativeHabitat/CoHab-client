@@ -1,9 +1,8 @@
 <template>
   <main class="flex-grow-1 d-flex p-3 overflow-auto">
-    <div class="card shadow m-auto" style="max-width: 28rem; width: 100%;">
+    <div class="card window-shell shadow m-auto" style="max-width: 28rem; width: 100%;">
       <div class="card-header text-center">
-        <h2>С возвращением!</h2>
-        <p class="text-muted mb-0">Войдите в семейный аккаунт</p>
+        <h2 class="mb-0">Регистрация</h2>
       </div>
 
       <div class="card-body">
@@ -38,8 +37,10 @@
             <input v-model="birthDate" type="date" class="form-control" required />
           </div>
 
-          <button type="submit" class="btn btn-primary w-100">Создать аккаунт</button>
+          <button type="submit" :disabled="loading || googleBusy" class="btn btn-primary w-100">Создать аккаунт</button>
         </form>
+        <GoogleSignIn v-model:busy="googleBusy" :disabled="loading" label="Продолжить через Google"
+                      @start="errorState.validationError = null" />
       </div>
 
       <div class="card-footer text-center">

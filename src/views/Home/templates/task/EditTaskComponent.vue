@@ -4,7 +4,7 @@
     style="background: rgba(14, 22, 33, 0.6); backdrop-filter: blur(2px); z-index: 30;"
     @click.self="$emit('close')"
   >
-    <div class="modal-content shadow m-auto" style="width: min(520px, 100%);">
+    <div class="modal-content window-panel shadow m-auto" style="width: min(520px, 100%);">
       <div class="modal-header">
         <h5 class="modal-title">{{ familyStore.editTask ? 'Редактирование задачи' : 'Новая задача' }}</h5>
         <button @click="$emit('close')" class="btn-close"></button>
@@ -28,7 +28,8 @@
           <div class="mb-3">
             <label class="form-label">Исполнитель</label>
             <select v-model="form.issuedToId" :disabled="!canAssign" class="form-select">
-              <option value="">{{ familyStore.editTask?.issuedTo.username ?? 'Я' }}</option>
+              <option :value="selfMembershipId || ''">Я</option>
+              <option v-if="unlistedAssignee" :value="unlistedAssignee.id">{{ unlistedAssignee.username }}</option>
               <option v-for="member in familyMembers" :key="member.value?.id" :value="member.value?.id">
                 {{ formatMemberName(member.value) }}
               </option>
@@ -64,13 +65,23 @@ import ValidationErrorComponent from "@/error/templates/ValidationErrorComponent
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'saved', task: Task): void
+  (e: 'saved', familyId: string): void
 }>()
 
 const familyStore = useFamilyStore()
+const selfMembershipId = computed(() => {
+  const tab = familyStore.activeFamilyTab
+  return tab ? familyStore.profiles[tab]?.id : undefined
+})
 const familyMembers = computed(() => {
   const tab = familyStore.activeFamilyTab
-  return tab ? familyStore.members[tab] || [] : []
+  return tab ? (familyStore.members[tab] ?? []).filter(entry => entry.value.id !== selfMembershipId.value) : []
+})
+
+const unlistedAssignee = computed(() => {
+  const assignee = familyStore.editTask?.issuedTo
+  if (assignee && assignee.id !== selfMembershipId.value
+    && !familyMembers.value.some(entry => entry.value.id === assignee.id)) return assignee
 })
 
 const canAssign = computed(() => {
@@ -108,7 +119,7 @@ const updateForm = () => {
     taskId: '',
     taskName: '',
     description: '',
-    issuedToId: '',
+    issuedToId: selfMembershipId.value ?? '',
     dueDate: '',
   }
 }
@@ -125,17 +136,16 @@ const saveTask = async () => {
       taskName: form.value.taskName,
       description: form.value.description,
       familyId,
-      issuedTo: canAssign.value && form.value.issuedToId !== familyStore.editTask?.issuedTo.id
+      issuedTo: canAssign.value && form.value.issuedToId !== (familyStore.editTask?.issuedTo.id ?? selfMembershipId.value)
         ? form.value.issuedToId || undefined
         : undefined,
       dueDate: form.value.dueDate || undefined
     }
 
-    const response = body.taskId
-      ? await apiService.put<Task>('task/update', body)
-      : await apiService.post<Task>('task/create', body)
+    if (body.taskId) await apiService.put<Task>('task/update', body)
+    else await apiService.post<Task>('task/create', body)
 
-    emit('saved', response.body)
+    emit('saved', familyId)
     emit('close')
   } catch(err) {
     if (err instanceof ProblemDetail) {
